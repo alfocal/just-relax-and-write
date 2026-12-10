@@ -1,0 +1,13 @@
+# Artefactos generados por scripts/build_site.py
+docs/data.json
+docs/feed.xml
+docs/r/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Sistema y trabajo local
+.DS_Store
+Thumbs.db
+.scratch/

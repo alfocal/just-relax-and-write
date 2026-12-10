@@ -1,0 +1,61 @@
+# just-relax-and-write
+
+Retos semanales de microrrelatos en español entre amigos, con una web estática de lectura en GitHub Pages.
+
+Todo el contenido visible (README, guías, textos de la web, retos, mensajes de validación y comentarios) está en **español**. Consulta `GLOSSARY.md` para mantener intactos los términos canónicos (en especial **Apariencia** frente a **Tema**).
+
+## Cómo funciona
+
+```text
+banco/retos.json                                  → Banco de retos (Temas y Restricciones)
+retos/<año>/w<semana>/reto.md                     → ficha del Reto semanal
+retos/<año>/w<semana>/<autor>/*.md                → Microrrelatos
+        │
+        ▼  scripts/build_site.py
+docs/data.json + docs/feed.xml + docs/r/          (generados, en .gitignore: no se commitean)
+        │
+        ▼  docs/index.html + docs/style.css + docs/app.js (vanilla, sin bundler)
+GitHub Pages (.github/workflows/deploy-pages.yml)
+```
+
+El despliegue copia `docs/*` y `.nojekyll` a `_site/` (no hace falta copiar `retos/` porque todo el texto ya va pre-renderizado en `docs/data.json`).
+
+Cada Pull Request ejecuta `.github/workflows/validate-submissions.yml`, que pasa `unittest` y `scripts/build_site.py --strict`, emite anotaciones en los archivos y escribe un Job Summary centrado en los archivos de la PR.
+
+Cada lunes a las 07:17 (`Europe/Madrid`), con respaldo idempotente a las 09:17, `.github/workflows/weekly-challenge.yml` ejecuta `scripts/generate_challenge.py` para crear `retos/<año>/w<semana>/reto.md`, valida con `build_site.py --strict`, hace commit y push directo a `main` como `github-actions[bot]`, despliega GitHub Pages llamando a `deploy-pages.yml` vía `workflow_call` y publica la GitHub Release `YYYY-wWW`. También admite `workflow_dispatch` con parámetros opcionales.
+
+## Comandos
+
+```bash
+python3 scripts/build_site.py                  # genera docs/data.json, docs/feed.xml y docs/r/
+python3 scripts/build_site.py --strict         # igual, con código de salida 1 si hay errores (PRs)
+python3 scripts/generate_challenge.py --dry-run # prueba el sorteo semanal sin escribir archivos
+python3 -m unittest discover -s tests          # pruebas unitarias de parsers, validación y sorteo
+
+# Previsualizar en http://localhost:8000/ (busca otro puerto si está ocupado)
+python3 scripts/preview.py                     # abre el navegador; --sin-navegador para no abrirlo
+python3 scripts/preview.py --movil             # escucha en la red local para probar en el móvil
+```
+
+Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discover -s tests`, `python3 scripts/build_site.py --strict` y prueba la web con `python3 scripts/preview.py`.
+
+## Convenciones
+
+- Python ≥ 3.11 solo con librería estándar; HTML/CSS/JS sin dependencias ni bundler. No añadas dependencias sin motivo.
+- **Apariencias** de la web: variables CSS bajo `[data-appearance="papel|sepia|noche"]` en `docs/style.css` (nunca `data-theme`, para no confundirlo con **Tema**). `docs/app.js` actualiza `<meta name="theme-color">` al cambiar de **Apariencia**.
+- Tipografía: **Literata** (SIL OFL) autoalojada en `docs/fonts/` en formato WOFF2 variable (normal y cursiva), sin peticiones a servidores externos.
+- Iconos PWA y Open Graph: `favicon.svg` es la fuente del plumín; `apple-touch-icon.png` (180 px) e `icon-maskable.png` (512 px, zona segura 80 %) llevan fondo opaco; `docs/og-image.png` (1200×630) sirve de imagen compartida para `docs/r/`. Todas las rutas internas son relativas porque la web vive bajo `/just-relax-and-write/`.
+
+## Commits y Pull Requests
+
+- **Sin atribución a agentes**: no añadas `Co-Authored-By:` de un agente, `Claude-Session:`, "Generated with Claude Code" ni nada parecido de ningún agente (Claude, Codex, Antigravity…) en commits, descripciones de PR o comentarios.
+- **Ningún agente es autor**: los commits no pueden ir a nombre de un agente. Antes de commitear, comprueba `git config user.name` / `git config user.email`; si es un agente o no está configurado, pregunta a nombre de quién deben ir.
+
+## Supuestos de los scripts
+
+- `scripts/frontmatter.py` parsea frontmatter YAML ligero sin PyYAML (incluyendo `nota: |`), tolera mayúsculas/tildes en las claves y trata valores vacíos como ausentes.
+- `scripts/markdown_lite.py` es la única implementación que produce `bodyHtml`, `authorNoteHtml`, `plainText` y `wordCount`; escapa todo HTML crudo, convierte saltos simples en `<br>` dentro del cuerpo y no renderiza imágenes.
+- `scripts/messages.py` centraliza los textos de validación en tuteo compartidos por `build_site.py` y `preview.py`.
+- `slug` se deriva del nombre del archivo `.md` en minúsculas ASCII con guiones; `--strict` falla si queda vacío, si colisiona con otro archivo del mismo **Autor** en la misma semana o si la carpeta del **Autor** se llama literalmente `tu-usuario`.
+- `arrivedAt` sale del historial de Git (`git log --follow`), por lo que `deploy-pages.yml` hace checkout con `fetch-depth: 0`. La vista de **Autor** ordena por `arrivedAt` descendente agrupando carpetas de **Autor** sin distinguir mayúsculas.
+- `reto.md` admite cualquier `categoria` no vacía (para retos manuales o `"Especial"`); la validación estricta de las 5 categorías aplica solo a `banco/retos.json`.
