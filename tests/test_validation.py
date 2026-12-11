@@ -51,7 +51,7 @@ class SubmissionValidationTest(unittest.TestCase):
     def build(self):
         import build_site
 
-        result = build_site.build_site(self.repo, strict=True, now=self.NOW)
+        result = build_site.build_site(self.repo, now=self.NOW)
         data = json.loads((self.repo / "docs" / "data.json").read_text(encoding="utf-8"))
         slugs = [f"{s['author']}/{s['slug']}" for w in data["weeks"] for s in w["stories"]]
         return result, slugs
@@ -292,13 +292,13 @@ class BankValidationTest(unittest.TestCase):
         if not isinstance(content, (str, bytes)):
             content = json.dumps(content, ensure_ascii=False, indent=2)
         write(self.repo / self.BANK, content)
-        result = build_site.build_site(self.repo, strict=True)
+        result = build_site.build_site(self.repo)
         return [(e.path, e.code, e.line) for e in result.errors]
 
     def test_missing_bank_is_not_an_error(self) -> None:
         import build_site
 
-        self.assertEqual(build_site.build_site(self.repo, strict=True).errors, [])
+        self.assertEqual(build_site.build_site(self.repo).errors, [])
 
     def test_well_formed_bank_passes(self) -> None:
         self.assertEqual(self.validate(VALID_BANK), [])

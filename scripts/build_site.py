@@ -306,12 +306,7 @@ def _reto_path(root: Path, week: dict) -> Path:
     return root / "retos" / week["id"] / "reto.md"
 
 
-def build_site(
-    root: Path,
-    *,
-    strict: bool = False,
-    now: datetime | None = None,
-) -> BuildResult:
+def build_site(root: Path, *, now: datetime | None = None) -> BuildResult:
     """Construye el catálogo estático y el feed Atom de la web en `docs/`."""
     now = now or datetime.now(timezone.utc)
     generated_at = format_utc(now)
@@ -397,7 +392,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     changed = read_changed_files(args.changed_files) if args.changed_files else None
-    result = build_site(args.root, strict=args.strict)
+    result = build_site(args.root)
     report(result, changed)
     if args.strict and result.errors:
         return 1

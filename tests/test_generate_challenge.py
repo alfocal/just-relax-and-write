@@ -204,7 +204,7 @@ class GenerarRetoTest(RepoTemporal):
 
         import build_site
 
-        result = build_site.build_site(self.repo, strict=True, now=LUNES)
+        result = build_site.build_site(self.repo, now=LUNES)
         self.assertEqual(result.errors, [])
         self.assertEqual(
             result.weeks[0]["challenge"],
