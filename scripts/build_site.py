@@ -500,6 +500,8 @@ def report(result: BuildResult, changed_files: list[str] | None = None) -> None:
             print(messages.linea(issue, "error"), file=sys.stderr)
         for issue in result.warnings:
             print(messages.linea(issue, "warning"), file=sys.stderr)
+        if result.errors or result.warnings:
+            print(messages.recuento(len(result.errors), len(result.warnings)), file=sys.stderr)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary and changed_files is not None:
         with open(summary, "a", encoding="utf-8") as handle:

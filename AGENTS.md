@@ -29,6 +29,7 @@ Cada lunes a las 07:17 (`Europe/Madrid`), con respaldo idempotente a las 09:17, 
 ```bash
 python3 scripts/build_site.py                  # genera docs/data.json, docs/feed.xml y docs/r/
 python3 scripts/build_site.py --strict         # igual, con código de salida 1 si hay errores (PRs)
+python3 scripts/build_site.py --strict --changed-files cambios.txt  # además, Job Summary centrado en esos archivos (CI)
 python3 scripts/generate_challenge.py --dry-run # prueba el sorteo semanal sin escribir archivos
 python3 -m unittest discover -s tests          # pruebas unitarias de parsers, validación y sorteo
 
@@ -55,7 +56,8 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 
 - `scripts/frontmatter.py` parsea frontmatter YAML ligero sin PyYAML (incluyendo `nota: |`), tolera mayúsculas/tildes en las claves y trata valores vacíos como ausentes.
 - `scripts/markdown_lite.py` es la única implementación que produce `bodyHtml`, `authorNoteHtml`, `plainText` y `wordCount`; escapa todo HTML crudo, convierte saltos simples en `<br>` dentro del cuerpo y no renderiza imágenes.
-- `scripts/messages.py` centraliza los textos de validación en tuteo compartidos por `build_site.py` y `preview.py`.
+- `scripts/messages.py` centraliza los textos de validación en tuteo compartidos por `build_site.py` y `preview.py`: cada código de problema tiene título, qué pasa, cómo arreglarlo y enlace a su sección de `retos/README.md` o `banco/README.md`. Dentro de GitHub Actions (`GITHUB_ACTIONS=true`) `build_site.py` emite `::error::`/`::warning::`; fuera, texto legible. El Job Summary solo se escribe con `--changed-files`.
+- `build_site.load_bank(root)` valida `banco/retos.json` (si no existe, no hay error) y devuelve `(banco, problemas)`.
 - `slug` se deriva del nombre del archivo `.md` en minúsculas ASCII con guiones; `--strict` falla si queda vacío, si colisiona con otro archivo del mismo **Autor** en la misma semana o si la carpeta del **Autor** se llama literalmente `tu-usuario`.
 - `arrivedAt` sale del historial de Git (`git log --follow`), por lo que `deploy-pages.yml` hace checkout con `fetch-depth: 0`. La vista de **Autor** ordena por `arrivedAt` descendente agrupando carpetas de **Autor** sin distinguir mayúsculas.
 - `reto.md` admite cualquier `categoria` no vacía (para retos manuales o `"Especial"`); la validación estricta de las 5 categorías aplica solo a `banco/retos.json`.

@@ -276,3 +276,18 @@ def resumen(errores: list, avisos: list, archivos: list[str]) -> str:
             "No tienes que hacer nada: quien mantiene el proyecto se encargará.",
         ]
     return "\n".join(partes) + "\n"
+
+
+def recuento(errores: int, avisos: int) -> str:
+    """Resumen de una línea para la terminal."""
+    if not errores and not avisos:
+        return "Sin errores ni avisos: todo listo."
+    partes = []
+    if errores:
+        partes.append("1 error" if errores == 1 else f"{errores} errores")
+    if avisos:
+        partes.append("1 aviso" if avisos == 1 else f"{avisos} avisos")
+    texto = " y ".join(partes)
+    if errores:
+        return f"{texto}. Arregla los errores antes de abrir la Pull Request."
+    return f"{texto}. Los avisos no bloquean: tu microrrelato se publicará igual."
