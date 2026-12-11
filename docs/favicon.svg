@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Just Relax and Write">
+  <rect x="8" y="8" width="496" height="496" rx="108" fill="#f6f1e7" stroke="#ddd3c2" stroke-width="12"/>
+  <path d="M256 76 L364 252 L318 368 L194 368 L148 252 Z" fill="#8b1e2f"/>
+  <rect x="184" y="392" width="144" height="38" rx="14" fill="#8b1e2f"/>
+  <line x1="256" y1="74" x2="256" y2="246" stroke="#f6f1e7" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="256" cy="248" r="24" fill="#f6f1e7"/>
+</svg>
