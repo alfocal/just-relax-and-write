@@ -64,6 +64,7 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 - `scripts/share_pages.py` regenera `docs/r/` desde cero en cada build (retirar un relato deja sin servicio su enlace); la carpeta de **Autor** va tal cual en disco y codificada con porcentajes en `og:url` y en el hash. Con **Aviso de contenido**, la tarjeta nunca muestra texto del relato (sin título, usa `Microrrelato de <autor>`).
 - `scripts/feed.py` publica los últimos 52 **Retos** con fechas de la llegada en Git de `reto.md` (o `inicio` a las 07:17 `Europe/Madrid`); el `<updated>` del feed es el de su entrada más reciente.
 - `reto.md` admite cualquier `categoria` no vacía (para retos manuales o `"Especial"`); la validación estricta de las 5 categorías aplica solo a `banco/retos.json`.
+- `scripts/generate_challenge.py` deduce el historial de los `reto.md` ya publicados (sin archivo de estado): cada vuelta de **Temas** y de **Restricciones** por categoría empieza de nuevo al agotarse, lo que no está en el Banco (retos manuales) no cuenta, y con `--forzar` la semana rehecha no cuenta en su propio sorteo. Deja sus resultados en `GITHUB_OUTPUT` para `weekly-challenge.yml` y su plantilla de participación debe coincidir con `PARTICIPATION_TEMPLATE` de `docs/app.js` (lo comprueban las pruebas).
 
 ## Agent skills
 

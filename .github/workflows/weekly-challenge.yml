@@ -1,0 +1,182 @@
+name: Reto semanal
+
+on:
+  schedule:
+    # Cada lunes a las 07:17 en Madrid, con un respaldo a las 09:17 que no hace nada
+    # si el primero ya publicó el Reto (y repara la Release si faltaba).
+    - cron: "17 7 * * 1"
+      timezone: "Europe/Madrid"
+    - cron: "17 9 * * 1"
+      timezone: "Europe/Madrid"
+  workflow_dispatch:
+    inputs:
+      semana:
+        description: "Semana ISO YYYY/wWW (vacío: la actual en Madrid)"
+        required: false
+        type: string
+      tema:
+        description: "Tema a mano (vacío: sorteado)"
+        required: false
+        type: string
+      restriccion:
+        description: "Restricción a mano (vacío: sorteada)"
+        required: false
+        type: string
+      categoria:
+        description: "Categoría de la Restricción (obligatoria si la Restricción no está en el Banco)"
+        required: false
+        type: string
+      forzar:
+        description: "Rehacer el Reto aunque la semana ya lo tenga"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "weekly-challenge"
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      creado: ${{ steps.reto.outputs.creado }}
+      publicar: ${{ steps.publicar.outputs.publicar }}
+      sha: ${{ steps.publicar.outputs.sha }}
+      etiqueta: ${{ steps.reto.outputs.etiqueta }}
+      titulo_release: ${{ steps.reto.outputs.titulo_release }}
+      notas_release: ${{ steps.reto.outputs.notas_release }}
+      reserva_baja: ${{ steps.reto.outputs.reserva_baja }}
+      reserva_detalle: ${{ steps.reto.outputs.reserva_detalle }}
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Sortear el Reto de la semana
+        id: reto
+        # Los parámetros van por entorno, nunca interpolados en el script.
+        env:
+          SEMANA: ${{ inputs.semana }}
+          TEMA: ${{ inputs.tema }}
+          RESTRICCION: ${{ inputs.restriccion }}
+          CATEGORIA: ${{ inputs.categoria }}
+          FORZAR: ${{ inputs.forzar }}
+        run: |
+          args=(--semana "$SEMANA" --tema "$TEMA" --restriccion "$RESTRICCION" --categoria "$CATEGORIA")
+          if [ "$FORZAR" = "true" ]; then
+            args+=(--forzar)
+          fi
+          python3 scripts/generate_challenge.py "${args[@]}"
+
+      - name: Validar como en las Pull Requests
+        run: python3 scripts/build_site.py --strict
+
+      - name: Commit y push a main
+        if: steps.reto.outputs.creado == 'true'
+        env:
+          RUTA: ${{ steps.reto.outputs.ruta }}
+          SEMANA: ${{ steps.reto.outputs.semana }}
+          TITULO: ${{ steps.reto.outputs.titulo_release }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$RUTA"
+          if git diff --cached --quiet; then
+            echo "El Reto de $SEMANA ya estaba igual en main: nada que commitear."
+            exit 0
+          fi
+          git commit -m "Publica el Reto de la semana $SEMANA" -m "$TITULO"
+          # Si alguien ha fusionado algo mientras tanto, el Reto va encima.
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: ¿Hay que desplegar y publicar la Release?
+        id: publicar
+        # Se publica si el Reto es nuevo o si la Release de la semana aún no existe
+        # (por ejemplo, porque falló el despliegue de la ejecución de las 07:17).
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREADO: ${{ steps.reto.outputs.creado }}
+          ETIQUETA: ${{ steps.reto.outputs.etiqueta }}
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$CREADO" = "true" ] || ! gh release view "$ETIQUETA" > /dev/null 2>&1; then
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "El Reto y la Release $ETIQUETA ya están publicados: nada más que hacer."
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    needs: publish
+    if: needs.publish.outputs.publicar == 'true'
+    # El workflow llamado solo puede reducir estos permisos, nunca ampliarlos.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      ref: ${{ needs.publish.outputs.sha }}
+
+  release:
+    needs: [publish, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Crear o actualizar la GitHub Release de la semana
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ETIQUETA: ${{ needs.publish.outputs.etiqueta }}
+          TITULO: ${{ needs.publish.outputs.titulo_release }}
+          NOTAS: ${{ needs.publish.outputs.notas_release }}
+          SHA: ${{ needs.publish.outputs.sha }}
+        run: |
+          if gh release view "$ETIQUETA" > /dev/null 2>&1; then
+            gh release edit "$ETIQUETA" --title "$TITULO" --notes "$NOTAS"
+          else
+            gh release create "$ETIQUETA" --target "$SHA" --title "$TITULO" --notes "$NOTAS"
+          fi
+
+  reserva:
+    needs: publish
+    if: needs.publish.outputs.reserva_baja == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Abrir el aviso de reserva baja si no hay uno abierto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DETALLE: ${{ needs.publish.outputs.reserva_detalle }}
+          FORMULARIO: ${{ github.server_url }}/${{ github.repository }}/issues/new?template=proponer-reto.yml
+        run: |
+          titulo="Reserva baja en el Banco de retos"
+          abiertos=$(gh issue list --state open --label banco --search "in:title \"$titulo\"" \
+            --json title --jq "[.[] | select(.title == \"$titulo\")] | length")
+          if [ "$abiertos" != "0" ]; then
+            echo "Ya hay un aviso abierto: no se duplica."
+            exit 0
+          fi
+          cuerpo=$(printf '%s\n\n%s\n\n%s\n' \
+            "Al sortear el último Reto, al Banco de retos le queda poca reserva:" \
+            "$DETALLE" \
+            "Propón Temas o Restricciones con el formulario [«Proponer Tema o Restricción»]($FORMULARIO) o con una Pull Request que edite \`banco/retos.json\`. Cierra este aviso cuando el Banco vuelva a tener reserva.")
+          gh issue create --title "$titulo" --label banco --body "$cuerpo"
