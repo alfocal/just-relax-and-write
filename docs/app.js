@@ -5,6 +5,7 @@
   var SITE_TITLE = "Just Relax and Write";
   var WORD_TARGET = 250;
   var SWIPE_MIN = 60;
+  var GITHUB_USER = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   var PARTICIPATION_TEMPLATE =
     "---\ntitulo:\naviso:\nnota:\n---\n\nEscribe aquí tu microrrelato (hasta 250 palabras).\n";
   var MONTHS = [
@@ -61,6 +62,7 @@
     query: "", // Texto del buscador del menú (#/buscar/<texto>)
     menuReturn: null, // Ruta a la que vuelve el menú al cerrarse tras buscar
     revealed: {}, // Avisos de contenido ya abiertos en esta visita
+    participation: null, // Hoja de participación abierta: { week, trigger }
     rendered: false,
   };
 
@@ -126,9 +128,26 @@
     return authorHash(author) + "/" + entry.week.id + "/" + encodeURIComponent(entry.story.slug);
   }
 
-  function participationUrl(week) {
+  function guideUrl() {
+    return state.repoUrl + "/blob/main/retos/README.md";
+  }
+
+  // Usuario de GitHub escrito a mano: sin espacios ni @ inicial; "" si está vacío.
+  function cleanUser(value) {
+    var user = String(value || "").trim().replace(/^@+/, "");
+    if (!user) return { ok: true, user: "" };
+    if (user.toLowerCase() === "tu-usuario" || !GITHUB_USER.test(user)) return { ok: false, user: "" };
+    return { ok: true, user: user };
+  }
+
+  function savedUser() {
+    return cleanUser(readStorage(STORAGE.user)).user;
+  }
+
+  function participationUrl(week, user) {
+    var folder = user === undefined ? savedUser() : user;
     return state.repoUrl + "/new/main/retos/" + week.id +
-      "?filename=" + encodeURIComponent("tu-usuario/mi-microrrelato.md") +
+      "?filename=" + encodeURIComponent((folder || "tu-usuario") + "/mi-microrrelato.md") +
       "&value=" + encodeURIComponent(PARTICIPATION_TEMPLATE);
   }
 
@@ -296,7 +315,7 @@
 
   function goTo(offset) {
     var book = state.book;
-    if (!book || state.menuOpen) return;
+    if (!book || state.menuOpen || state.participation) return;
     var next = book.index + offset;
     if (next < 0 || next >= book.hashes.length) return;
     location.hash = book.hashes[next];
@@ -415,7 +434,7 @@
     var challenge = week.challenge;
     var participate =
       '<a class="' + (n ? "part" : "empezar") + ' sans" href="' +
-      escapeHtml(participationUrl(week)) +
+      escapeHtml(participationUrl(week)) + '" data-participate="' + escapeHtml(week.id) +
       '" target="_blank" rel="noopener">Participa con el tuyo</a>';
     return (
       '<main class="c-page c-portada" tabindex="-1">' +
@@ -513,6 +532,7 @@
           " · " + escapeHtml(older.challenge.theme) + " →</a>"
         : "") +
       '<a class="part sans" href="' + escapeHtml(participationUrl(week)) +
+      '" data-participate="' + escapeHtml(week.id) +
       '" target="_blank" rel="noopener">Participa con el tuyo</a>' +
       '<a class="part sans" href="' + weekHash(week) + '">Volver a la portada</a>' +
       "</div>" +
@@ -600,8 +620,32 @@
       '<div data-search-results aria-live="polite">' + renderSearchResults(state.query) + "</div>" +
       weekList +
       authorList +
+      '<h2 class="c-sheet-h">Participar</h2>' +
+      '<form class="c-usuario" data-user-form novalidate>' +
+      '<label for="c-usuario">Tu usuario de GitHub</label>' +
+      '<div class="c-usuario-fila">' +
+      '<input id="c-usuario" type="text" name="usuario" autocomplete="off" autocapitalize="none" ' +
+      'spellcheck="false" placeholder="tu-usuario" aria-describedby="c-usuario-estado" value="' +
+      escapeHtml(savedUser()) + '">' +
+      '<button type="submit">Guardar</button>' +
+      "</div>" +
+      '<p class="c-usuario-estado" id="c-usuario-estado" data-user-status aria-live="polite">' +
+      "Solo se guarda en este navegador, para rellenar tu carpeta al participar.</p>" +
+      "</form>" +
+      '<ul class="c-sheet-list">' +
+      '<li><a href="' + escapeHtml(guideUrl()) + '" target="_blank" rel="noopener">Cómo participar</a></li>' +
+      '<li><a href="' + escapeHtml(state.repoUrl + "/issues/new?template=proponer-reto.yml") +
+      '" target="_blank" rel="noopener">Proponer un Tema o una Restricción</a></li>' +
+      "</ul>" +
       '<h2 class="c-sheet-h">Apariencia</h2>' +
       renderAppearanceControl() +
+      '<div class="c-avisos" data-avisos>' +
+      '<h2 class="c-sheet-h">Avisos</h2>' +
+      "<p>Un Reto nuevo cada lunes: " +
+      '<a href="feed.xml">feed Atom</a> · ' +
+      '<a href="' + escapeHtml(state.repoUrl + "/releases") +
+      '" target="_blank" rel="noopener">GitHub Releases</a></p>' +
+      "</div>" +
       "</div>" +
       "</div>"
     );
@@ -635,6 +679,93 @@
     } else if (toggle) {
       toggle.focus({ preventScroll: true });
     }
+  }
+
+  // ---------- Hoja de participación ----------
+
+  function renderParticipation(week) {
+    return (
+      '<div class="c-hoja-fondo" data-close-participation></div>' +
+      '<div class="c-hoja sans" role="dialog" aria-modal="true" aria-labelledby="c-hoja-titulo" data-participation>' +
+      '<button type="button" class="c-cerrar" data-close-participation aria-label="Cerrar">×</button>' +
+      '<h2 id="c-hoja-titulo" class="c-hoja-titulo">Participa con el tuyo</h2>' +
+      "<p>Escribirás tu microrrelato en el editor de GitHub, dentro de la carpeta de la semana " +
+      week.week + ".</p>" +
+      '<form data-participation-form novalidate>' +
+      '<label for="c-hoja-usuario">Tu usuario de GitHub <span class="muted">(opcional)</span></label>' +
+      '<input id="c-hoja-usuario" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" ' +
+      'placeholder="tu-usuario" aria-describedby="c-hoja-estado" data-participation-user>' +
+      '<p class="c-usuario-estado" id="c-hoja-estado" data-participation-status aria-live="polite">' +
+      "Lo guardamos en este navegador para nombrar tu carpeta.</p>" +
+      '<a class="empezar" href="' + escapeHtml(participationUrl(week, "")) +
+      '" target="_blank" rel="noopener" data-participation-go>Ir al editor de GitHub →</a>' +
+      "</form>" +
+      '<p class="c-hoja-guia"><a href="' + escapeHtml(guideUrl()) +
+      '" target="_blank" rel="noopener">¿Primera vez? Lee la guía</a></p>' +
+      "</div>"
+    );
+  }
+
+  function openParticipation(week, trigger) {
+    var holder = document.getElementById("participa");
+    if (!holder) return;
+    state.participation = { week: week, trigger: trigger };
+    holder.innerHTML = renderParticipation(week);
+    var input = holder.querySelector("[data-participation-user]");
+    if (input) input.focus();
+  }
+
+  function closeParticipation() {
+    var holder = document.getElementById("participa");
+    var trigger = state.participation && state.participation.trigger;
+    state.participation = null;
+    if (holder) holder.innerHTML = "";
+    if (trigger && trigger.isConnected) trigger.focus({ preventScroll: true });
+  }
+
+  function showUserCheck(input, status, check, okText) {
+    input.setAttribute("aria-invalid", check.ok ? "false" : "true");
+    status.classList.toggle("error", !check.ok);
+    status.textContent = check.ok
+      ? okText
+      : "Escribe tu usuario de GitHub tal cual: letras, números y guiones.";
+  }
+
+  function participationInput(input) {
+    var sheet = input.closest("[data-participation]");
+    var check = cleanUser(input.value);
+    sheet.querySelector("[data-participation-go]").href =
+      participationUrl(state.participation.week, check.user);
+    showUserCheck(input, sheet.querySelector("[data-participation-status]"), check,
+      "Lo guardamos en este navegador para nombrar tu carpeta.");
+  }
+
+  // Devuelve false si el usuario escrito no vale y hay que quedarse en la hoja.
+  function confirmParticipation() {
+    var sheet = document.querySelector("[data-participation]");
+    var input = sheet.querySelector("[data-participation-user]");
+    var check = cleanUser(input.value);
+    if (!check.ok) {
+      participationInput(input);
+      input.focus();
+      return false;
+    }
+    if (check.user) writeStorage(STORAGE.user, check.user);
+    writeStorage(STORAGE.participationSeen, "1");
+    // El enlace tiene que seguir en el documento mientras el navegador lo abre.
+    setTimeout(closeParticipation, 0);
+    return true;
+  }
+
+  function saveMenuUser(form) {
+    var input = form.querySelector("input");
+    var check = cleanUser(input.value);
+    if (check.ok) {
+      writeStorage(STORAGE.user, check.user || null);
+      input.value = check.user;
+    }
+    showUserCheck(input, form.querySelector("[data-user-status]"), check,
+      check.user ? "Guardado: @" + check.user + "." : "Sin usuario guardado.");
   }
 
   // ---------- Pintado ----------
@@ -684,7 +815,9 @@
       renderTopBar() +
       page +
       (state.book ? renderPager(state.book) : "") +
-      '<div id="menu"></div>';
+      '<div id="menu"></div>' +
+      '<div id="participa"></div>';
+    state.participation = null;
     document.title = pageTitle(route);
     if (state.menuOpen) setMenu(true);
     window.scrollTo(0, 0);
@@ -710,10 +843,24 @@
   function bindEvents() {
     document.addEventListener("click", function (event) {
       var target = event.target.closest(
-        "[data-appearance-option],[data-menu],[data-reveal],[data-close-menu]"
+        "[data-appearance-option],[data-menu],[data-reveal],[data-close-menu]," +
+        "[data-participate],[data-participation-go],[data-close-participation]"
       );
       if (!target) return;
-      if (target.dataset.appearanceOption) {
+      if (target.dataset.participate) {
+        var week = findWeek(target.dataset.participate);
+        if (!week) return;
+        if (!savedUser() && !readStorage(STORAGE.participationSeen)) {
+          event.preventDefault();
+          openParticipation(week, target);
+        } else {
+          target.href = participationUrl(week);
+        }
+      } else if ("participationGo" in target.dataset) {
+        if (!confirmParticipation()) event.preventDefault();
+      } else if ("closeParticipation" in target.dataset) {
+        closeParticipation();
+      } else if (target.dataset.appearanceOption) {
         manualAppearance = true;
         applyAppearance(target.dataset.appearanceOption);
         writeStorage(STORAGE.appearance, currentAppearance);
@@ -727,6 +874,10 @@
     });
 
     document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && state.participation) {
+        closeParticipation();
+        return;
+      }
       if (event.key === "Escape" && state.menuOpen) {
         setMenu(false);
         return;
@@ -744,7 +895,7 @@
         : null;
     }, { passive: true });
     window.addEventListener("touchend", function (event) {
-      if (!touchStart || state.menuOpen) return;
+      if (!touchStart || state.menuOpen || state.participation) return;
       var dx = event.changedTouches[0].clientX - touchStart.x;
       var dy = event.changedTouches[0].clientY - touchStart.y;
       touchStart = null;
@@ -753,16 +904,26 @@
     }, { passive: true });
 
     document.addEventListener("input", function (event) {
-      if (event.target.matches && event.target.matches("[data-search]")) {
-        updateSearch(event.target.value);
-      }
+      if (!event.target.matches) return;
+      if (event.target.matches("[data-search]")) updateSearch(event.target.value);
+      else if (event.target.matches("[data-participation-user]")) participationInput(event.target);
     });
 
     document.addEventListener("submit", function (event) {
-      if (!event.target.matches("[data-search-form]")) return;
-      event.preventDefault();
-      var input = event.target.querySelector("[data-search]");
-      if (input) input.blur();
+      var form = event.target;
+      if (form.matches("[data-search-form]")) {
+        event.preventDefault();
+        var input = form.querySelector("[data-search]");
+        if (input) input.blur();
+      } else if (form.matches("[data-user-form]")) {
+        event.preventDefault();
+        saveMenuUser(form);
+      } else if (form.matches("[data-participation-form]")) {
+        // Intro en el campo equivale a pulsar «Ir al editor de GitHub».
+        event.preventDefault();
+        var go = form.querySelector("[data-participation-go]");
+        if (go) go.click();
+      }
     });
 
     window.addEventListener("hashchange", function () {
