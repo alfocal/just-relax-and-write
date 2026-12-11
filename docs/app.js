@@ -345,21 +345,26 @@
     return { text: out, positions: positions };
   }
 
-  function searchStories(query) {
+  // Microrrelatos por título, texto, Autor, Tema o Restricción; y cada Reto por su Tema,
+  // su Restricción o su categoría cuando ninguno de sus Microrrelatos ha salido ya.
+  function searchArchive(query) {
     var needle = fold(query.trim()).text;
     if (!needle) return [];
+    function matches(parts) {
+      return fold(parts.join("\n")).text.indexOf(needle) !== -1;
+    }
     var found = [];
     weeks().forEach(function (week) {
-      week.stories.forEach(function (story) {
-        var haystack = [
-          story.title,
-          story.plainText,
-          story.author,
-          week.challenge.theme,
-          week.challenge.restriction,
-        ].join("\n");
-        if (fold(haystack).text.indexOf(needle) !== -1) found.push({ week: week, story: story });
+      var challenge = week.challenge;
+      var stories = week.stories.filter(function (story) {
+        return matches([story.title, story.plainText, story.author, challenge.theme, challenge.restriction]);
       });
+      stories.forEach(function (story) {
+        found.push({ week: week, story: story });
+      });
+      if (!stories.length && matches([challenge.theme, challenge.restriction, challenge.category])) {
+        found.push({ week: week, story: null });
+      }
     });
     return found;
   }
@@ -390,7 +395,7 @@
 
   function renderSearchResults(query) {
     if (!query.trim()) return "";
-    var found = searchStories(query);
+    var found = searchArchive(query);
     if (!found.length) {
       return '<p class="c-sheet-vacio">Sin resultados para «' + escapeHtml(query.trim()) + "».</p>";
     }
@@ -401,6 +406,7 @@
         .map(function (hit) {
           var story = hit.story;
           var week = hit.week;
+          if (!story) return renderWeekResult(week, query);
           var detail = story.contentWarning
             ? "<b>Aviso de contenido:</b> " + escapeHtml(story.contentWarning)
             : excerpt(story.plainText, query);
@@ -413,6 +419,17 @@
         .join("") +
       "</ul>"
     );
+  }
+
+  function renderWeekResult(week, query) {
+    var challenge = week.challenge;
+    var n = week.stories.length;
+    return '<li><a href="' + weekHash(week) + '" data-close-menu>' +
+      '<span class="serif">' + excerpt(challenge.theme, query) + "</span>" +
+      '<span class="c-extracto">' + excerpt(challenge.category + " · " + challenge.restriction, query) +
+      "</span>" +
+      '<span class="muted">Reto · Semana ' + week.week + " · " +
+      (n ? plural(n, "microrrelato", "microrrelatos") : "Aún sin microrrelatos") + "</span></a></li>";
   }
 
   function updateSearch(query) {
