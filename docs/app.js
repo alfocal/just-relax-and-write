@@ -2,6 +2,8 @@
   "use strict";
 
   var REPO_URL = "https://github.com/alfocal/just-relax-and-write";
+  var SITE_URL = "https://alfocal.github.io/just-relax-and-write/";
+  var COPIED_MS = 2000;
   var SITE_TITLE = "Just Relax and Write";
   var WORD_TARGET = 250;
   var SWIPE_MIN = 60;
@@ -32,6 +34,7 @@
   var state = {
     catalog: null, // docs/data.json una vez cargado
     repoUrl: REPO_URL,
+    siteUrl: SITE_URL,
     book: null, // Cuadernillo visible: { hashes: [], index: n }
     menuOpen: false,
     revealed: {}, // Avisos de contenido ya abiertos en esta visita
@@ -90,6 +93,11 @@
 
   function storyKey(week, story) {
     return week.id + "/" + story.author + "/" + story.slug;
+  }
+
+  // URL pública de la página para compartir (`sharePath`), con la carpeta de Autor codificada.
+  function shareUrl(item) {
+    return state.siteUrl + item.sharePath.split("/").map(encodeURIComponent).join("/");
   }
 
   function participationUrl(week) {
@@ -279,6 +287,9 @@
       "<span>de @" + escapeHtml(story.author) + " · " + renderWords(story) + "</span>" +
       '<span><a href="' + weekHash(week) + '">Semana ' + week.week + " · " +
       escapeHtml(week.challenge.theme) + "</a></span>" +
+      '<span><button type="button" class="btn-link" data-copy-link="' +
+      escapeHtml(shareUrl(story)) + '">Copiar enlace</button>' +
+      '<span class="sr-only" role="status" data-copy-status></span></span>' +
       "</footer>" +
       "</article>" +
       "</main>"
@@ -443,12 +454,55 @@
     if (text) text.focus({ preventScroll: true });
   }
 
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    // Sin portapapeles asíncrono (p. ej. la vista previa por HTTP en el móvil).
+    var area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    var ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } catch (e) {
+      ok = false;
+    }
+    area.remove();
+    return ok ? Promise.resolve() : Promise.reject(new Error("copy"));
+  }
+
+  function copyLink(button) {
+    var url = button.dataset.copyLink;
+    var status = button.parentNode.querySelector("[data-copy-status]");
+    copyText(url).then(
+      function () {
+        button.textContent = "Enlace copiado";
+        button.classList.add("copiado");
+        if (status) status.textContent = "Enlace copiado al portapapeles";
+        clearTimeout(button._copiedTimer);
+        button._copiedTimer = setTimeout(function () {
+          button.textContent = "Copiar enlace";
+          button.classList.remove("copiado");
+          if (status) status.textContent = "";
+        }, COPIED_MS);
+      },
+      function () {
+        window.prompt("Copia este enlace:", url);
+      }
+    );
+  }
+
   // ---------- Eventos ----------
 
   function bindEvents() {
     document.addEventListener("click", function (event) {
       var target = event.target.closest(
-        "[data-appearance-option],[data-menu],[data-reveal],[data-close-menu]"
+        "[data-appearance-option],[data-menu],[data-reveal],[data-close-menu],[data-copy-link]"
       );
       if (!target) return;
       if (target.dataset.appearanceOption) {
@@ -460,6 +514,8 @@
         reveal(target);
       } else if ("closeMenu" in target.dataset) {
         setMenu(false);
+      } else if (target.dataset.copyLink) {
+        copyLink(target);
       }
     });
 
@@ -514,6 +570,7 @@
       })
       .then(function (catalog) {
         if (catalog && /^https?:\/\//i.test(catalog.repoUrl)) state.repoUrl = catalog.repoUrl;
+        if (catalog && /^https?:\/\/.*\/$/i.test(catalog.siteUrl)) state.siteUrl = catalog.siteUrl;
         state.catalog = catalog && Array.isArray(catalog.weeks) ? catalog : { weeks: [] };
         render();
       })
