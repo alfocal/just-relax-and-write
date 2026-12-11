@@ -430,6 +430,14 @@ h1.sem {
   flex-wrap: wrap;
 }
 
+.c-rel .by .copiado {
+  text-decoration: none;
+}
+
+.c-rel .by .copiado::before {
+  content: "✓ ";
+}
+
 .aviso-box {
   border: 1px dashed var(--rule);
   border-radius: 8px;
