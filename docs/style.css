@@ -178,6 +178,56 @@ button {
   color: var(--fg);
 }
 
+.c-menu-btn {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 0.25rem 0.45rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  margin: -0.6rem -0.45rem -0.6rem 0;
+}
+
+.c-menu-btn:hover {
+  color: var(--fg);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.btn-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chip {
+  display: inline-block;
+  font: 600 0.7rem/1 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.35em 0.6em;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 /* Selector de Apariencia */
 .ap-ctl {
   display: inline-flex;
@@ -217,8 +267,12 @@ button {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 4.5rem 1.4rem 4rem;
+  padding: 4.5rem 1.4rem calc(6.5rem + env(safe-area-inset-bottom));
   animation: entra 0.35s ease-out;
+}
+
+.c-page:focus {
+  outline: none;
 }
 
 @keyframes entra {
@@ -254,6 +308,54 @@ button {
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+h1.sem {
+  margin: 0;
+}
+
+.c-portada .tema {
+  font: italic 300 clamp(3.2rem, 14vw, 6.5rem)/1 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  margin: 1.5rem 0;
+  color: var(--accent);
+  font-optical-sizing: auto;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.c-portada .restr {
+  font: 1.2rem/1.5 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  max-width: 26rem;
+  margin: 0 auto 2.5rem;
+}
+
+.c-portada .restr .chip {
+  margin-bottom: 0.6rem;
+}
+
+.c-portada .empezar {
+  display: inline-block;
+  font-size: 1rem;
+  padding: 0.7rem 1.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 99px;
+  text-decoration: none;
+}
+
+.c-portada .empezar:hover {
+  background: var(--accent-soft);
+}
+
+.c-portada .part {
+  display: block;
+  margin-top: 1.4rem;
+  font-size: 0.85rem;
+}
+
+.c-portada .fleuron {
+  font: 3rem/1 "Literata", Charter, Georgia, serif;
+  color: var(--accent);
+  margin: 1.5rem 0 2rem;
 }
 
 .c-portada .titulo-vacio {
@@ -302,9 +404,178 @@ button {
   border-bottom-color: var(--accent);
 }
 
+/* Página de Microrrelato */
+.c-rel .c-titulo {
+  font: 500 2rem/1.2 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  margin: 0 0 2rem;
+  text-wrap: balance;
+  font-optical-sizing: auto;
+}
+
+.c-rel .texto:focus {
+  outline: none;
+}
+
+.c-rel .by {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 2rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  flex-wrap: wrap;
+}
+
+.aviso-box {
+  border: 1px dashed var(--rule);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin: 0.5rem 0 1rem;
+  font-size: 0.9rem;
+}
+
+.aviso-box .btn-link {
+  margin-top: 0.5rem;
+}
+
+.nota {
+  font-size: 0.92rem;
+  color: var(--muted);
+  border-top: 1px solid var(--rule);
+  padding-top: 0.6rem;
+  margin-top: 0.4rem;
+}
+
+.nota b {
+  font-weight: 600;
+}
+
+.excede {
+  color: var(--accent);
+}
+
+/* Indicador de progreso ‹ puntos › */
+.c-pager {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1.1rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  z-index: 6;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.c-pager a,
+.c-pager .off {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  text-decoration: none;
+  background: var(--bg);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.c-pager .off {
+  opacity: 0.3;
+}
+
+.c-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+  max-width: 50vw;
+}
+
+.c-dots i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--rule);
+}
+
+.c-dots i.on {
+  background: var(--accent);
+}
+
+/* Menú ☰ */
+.c-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--bg);
+  overflow: auto;
+  padding: 1.2rem 1.4rem calc(3rem + env(safe-area-inset-bottom));
+  animation: entra 0.2s;
+}
+
+.c-sheet-in {
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.c-sheet-h {
+  font: 600 0.72rem system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 2rem 0 0.5rem;
+}
+
+.c-sheet-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.c-sheet-list a {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.c-sheet-list .serif {
+  font-style: italic;
+  font-size: 1.1rem;
+}
+
+.c-sheet-list .muted {
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+.c-sheet-top {
+  display: flex;
+  justify-content: flex-end;
+  margin: -0.6rem -0.6rem 0 0;
+}
+
+.c-cerrar {
+  background: none;
+  border: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--muted);
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   body,
-  .c-page {
+  .c-page,
+  .c-sheet {
     transition: none;
     animation: none;
   }

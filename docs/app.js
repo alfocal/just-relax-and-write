@@ -2,6 +2,15 @@
   "use strict";
 
   var REPO_URL = "https://github.com/alfocal/just-relax-and-write";
+  var SITE_TITLE = "Just Relax and Write";
+  var WORD_TARGET = 250;
+  var SWIPE_MIN = 60;
+  var PARTICIPATION_TEMPLATE =
+    "---\ntitulo:\naviso:\nnota:\n---\n\nEscribe aquí tu microrrelato (hasta 250 palabras).\n";
+  var MONTHS = [
+    "enero", "febrero", "marzo", "abril", "mayo", "junio",
+    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+  ];
   var APPEARANCES = {
     papel: { label: "Papel", themeColor: "#f6f1e7" },
     sepia: { label: "Sepia", themeColor: "#efe2c6" },
@@ -19,6 +28,77 @@
       : colorSchemeQuery && colorSchemeQuery.matches
         ? "noche"
         : "papel";
+
+  var state = {
+    catalog: null, // docs/data.json una vez cargado
+    repoUrl: REPO_URL,
+    book: null, // Cuadernillo visible: { hashes: [], index: n }
+    menuOpen: false,
+    revealed: {}, // Avisos de contenido ya abiertos en esta visita
+    rendered: false,
+  };
+
+  // ---------- Utilidades ----------
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[ch];
+    });
+  }
+
+  function plural(n, singular, pluralForm) {
+    return n + " " + (n === 1 ? singular : pluralForm);
+  }
+
+  function parseDate(iso) {
+    var parts = String(iso).split("-").map(Number);
+    return { year: parts[0], month: parts[1] - 1, day: parts[2] };
+  }
+
+  function dateRange(week) {
+    var a = parseDate(week.startDate);
+    var b = parseDate(week.endDate);
+    if (a.year !== b.year) {
+      return a.day + " de " + MONTHS[a.month] + " de " + a.year + " – " +
+        b.day + " de " + MONTHS[b.month] + " de " + b.year;
+    }
+    if (a.month !== b.month) {
+      return a.day + " de " + MONTHS[a.month] + " – " +
+        b.day + " de " + MONTHS[b.month] + " de " + b.year;
+    }
+    return a.day + "–" + b.day + " de " + MONTHS[b.month] + " de " + b.year;
+  }
+
+  function weekHash(week) {
+    return "#/" + week.id;
+  }
+
+  function endHash(week) {
+    return "#/" + week.id + "/fin";
+  }
+
+  function storyHash(week, story) {
+    return "#/" + week.id + "/" + encodeURIComponent(story.author) + "/" +
+      encodeURIComponent(story.slug);
+  }
+
+  function storyKey(week, story) {
+    return week.id + "/" + story.author + "/" + story.slug;
+  }
+
+  function participationUrl(week) {
+    return state.repoUrl + "/new/main/retos/" + week.id +
+      "?filename=" + encodeURIComponent("tu-usuario/mi-microrrelato.md") +
+      "&value=" + encodeURIComponent(PARTICIPATION_TEMPLATE);
+  }
+
+  // ---------- Apariencia ----------
 
   function applyAppearance(name) {
     if (!APPEARANCES[name]) return;
@@ -45,16 +125,11 @@
           var label = APPEARANCES[key].label;
           var active = key === currentAppearance;
           return (
-            '<button type="button" data-appearance-option="' +
-            key +
-            '" class="' +
-            (active ? "on" : "") +
-            '" title="' +
-            label +
-            '" aria-label="Apariencia ' +
-            label +
-            '" aria-pressed="' +
-            (active ? "true" : "false") +
+            '<button type="button" data-appearance-option="' + key +
+            '" class="' + (active ? "on" : "") +
+            '" title="' + label +
+            '" aria-label="Apariencia ' + label +
+            '" aria-pressed="' + (active ? "true" : "false") +
             '"></button>'
           );
         })
@@ -63,29 +138,198 @@
     );
   }
 
-  function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, function (ch) {
-      return {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      }[ch];
-    });
+  // ---------- Rutas ----------
+
+  function weeks() {
+    return (state.catalog && state.catalog.weeks) || [];
   }
 
-  function renderEmptyState(repoUrl) {
-    var safeRepoUrl =
-      typeof repoUrl === "string" && /^https?:\/\//i.test(repoUrl)
-        ? repoUrl
-        : REPO_URL;
+  function findWeek(id) {
+    return weeks().filter(function (w) {
+      return w.id === id;
+    })[0];
+  }
+
+  function decode(part) {
+    try {
+      return decodeURIComponent(part);
+    } catch (e) {
+      return part;
+    }
+  }
+
+  // #/  ·  #/<YYYY>/w<WW>  ·  #/<YYYY>/w<WW>/fin  ·  #/<YYYY>/w<WW>/<autor>/<slug>
+  function currentRoute() {
+    var parts = location.hash
+      .replace(/^#\/?/, "")
+      .split("/")
+      .filter(Boolean)
+      .map(decode);
+    var latest = weeks()[0];
+    if (parts.length >= 2 && /^\d{4}$/.test(parts[0]) && /^w\d{2}$/.test(parts[1])) {
+      var week = findWeek(parts[0] + "/" + parts[1]);
+      if (week) {
+        if (parts.length === 3 && parts[2] === "fin") return { week: week, end: true };
+        if (parts.length === 4) {
+          var story = week.stories.filter(function (s) {
+            return s.author === parts[2] && s.slug === parts[3];
+          })[0];
+          if (story) return { week: week, story: story };
+        }
+        return { week: week };
+      }
+    }
+    return latest ? { week: latest } : null;
+  }
+
+  function weekBook(route) {
+    var week = route.week;
+    var hashes = [weekHash(week)]
+      .concat(week.stories.map(function (s) {
+        return storyHash(week, s);
+      }))
+      .concat([endHash(week)]);
+    var index = 0;
+    if (route.story) index = week.stories.indexOf(route.story) + 1;
+    else if (route.end) index = hashes.length - 1;
+    return { hashes: hashes, index: index };
+  }
+
+  function goTo(offset) {
+    var book = state.book;
+    if (!book || state.menuOpen) return;
+    var next = book.index + offset;
+    if (next < 0 || next >= book.hashes.length) return;
+    location.hash = book.hashes[next];
+  }
+
+  // ---------- Páginas del Cuadernillo ----------
+
+  function renderTopBar() {
     return (
       '<header class="c-top sans">' +
       '<a class="c-brand" href="#/">Relax &amp; Write</a>' +
-      renderAppearanceControl() +
-      "</header>" +
-      '<main class="c-page c-portada">' +
+      '<button type="button" class="c-menu-btn" data-menu aria-label="Menú" aria-haspopup="dialog" aria-expanded="' +
+      (state.menuOpen ? "true" : "false") + '">☰</button>' +
+      "</header>"
+    );
+  }
+
+  function renderCover(week) {
+    var n = week.stories.length;
+    var challenge = week.challenge;
+    var participate =
+      '<a class="' + (n ? "part" : "empezar") + ' sans" href="' +
+      escapeHtml(participationUrl(week)) +
+      '" target="_blank" rel="noopener">Participa con el tuyo</a>';
+    return (
+      '<main class="c-page c-portada" tabindex="-1">' +
+      '<div class="c-in">' +
+      '<p class="sem">Semana ' + week.week + " · " + dateRange(week) + "</p>" +
+      '<h1 class="tema">' + escapeHtml(challenge.theme) + "</h1>" +
+      '<p class="restr"><span class="chip">' + escapeHtml(challenge.category) +
+      "</span><br>" + escapeHtml(challenge.restriction) + "</p>" +
+      (n
+        ? '<a class="empezar sans" href="' + storyHash(week, week.stories[0]) + '">Leer ' +
+          plural(n, "microrrelato", "microrrelatos") + " →</a>" + participate
+        : '<p class="c-vacio-nota texto">Aún no hay microrrelatos esta semana. ¿Escribes el primero?</p>' +
+          participate) +
+      "</div>" +
+      "</main>"
+    );
+  }
+
+  function renderWords(story) {
+    var label = plural(story.wordCount, "palabra", "palabras");
+    if (story.wordCount > WORD_TARGET) {
+      return '<span class="excede" title="Supera el objetivo orientativo de ' + WORD_TARGET +
+        ' palabras">' + label + "</span>";
+    }
+    return label;
+  }
+
+  function renderStoryContent(story) {
+    var note = story.authorNoteHtml
+      ? '<aside class="nota sans" aria-label="Nota del autor"><b>Nota del autor:</b> ' +
+        story.authorNoteHtml + "</aside>"
+      : "";
+    return '<div class="texto" data-story-text tabindex="-1">' + story.bodyHtml + "</div>" + note;
+  }
+
+  function renderStory(week, story) {
+    var key = storyKey(week, story);
+    var content = renderStoryContent(story);
+    var body = story.contentWarning && !state.revealed[key]
+      ? '<div class="aviso-gate" data-gate>' +
+        '<div class="aviso-box sans"><b>Aviso de contenido:</b> ' +
+        escapeHtml(story.contentWarning) + "<br>" +
+        '<button type="button" class="btn-link" data-reveal="' + escapeHtml(key) +
+        '">Leer el microrrelato</button></div>' +
+        '<div class="oculto" hidden>' + content + "</div></div>"
+      : content;
+    var heading = story.title
+      ? '<h1 class="c-titulo">' + escapeHtml(story.title) + "</h1>"
+      : '<h1 class="sr-only">Microrrelato de @' + escapeHtml(story.author) + "</h1>";
+    return (
+      '<main class="c-page c-rel" tabindex="-1">' +
+      '<article class="c-in">' +
+      heading +
+      body +
+      '<footer class="by sans">' +
+      "<span>de @" + escapeHtml(story.author) + " · " + renderWords(story) + "</span>" +
+      '<span><a href="' + weekHash(week) + '">Semana ' + week.week + " · " +
+      escapeHtml(week.challenge.theme) + "</a></span>" +
+      "</footer>" +
+      "</article>" +
+      "</main>"
+    );
+  }
+
+  function renderEnd(week) {
+    var list = weeks();
+    var older = list[list.indexOf(week) + 1];
+    return (
+      '<main class="c-page c-portada" tabindex="-1">' +
+      '<div class="c-in">' +
+      '<h1 class="sem">Fin de la semana ' + week.week + "</h1>" +
+      '<p class="fleuron" aria-hidden="true">❦</p>' +
+      (older
+        ? '<a class="empezar sans" href="' + weekHash(older) + '">Semana ' + older.week +
+          " · " + escapeHtml(older.challenge.theme) + " →</a>"
+        : "") +
+      '<a class="part sans" href="' + escapeHtml(participationUrl(week)) +
+      '" target="_blank" rel="noopener">Participa con el tuyo</a>' +
+      '<a class="part sans" href="' + weekHash(week) + '">Volver a la portada</a>' +
+      "</div>" +
+      "</main>"
+    );
+  }
+
+  function renderPager(book) {
+    var prev = book.index > 0
+      ? '<a href="' + book.hashes[book.index - 1] + '" rel="prev" aria-label="Página anterior">‹</a>'
+      : '<span class="off" aria-hidden="true">‹</span>';
+    var next = book.index < book.hashes.length - 1
+      ? '<a href="' + book.hashes[book.index + 1] + '" rel="next" aria-label="Página siguiente">›</a>'
+      : '<span class="off" aria-hidden="true">›</span>';
+    var dots = book.hashes
+      .map(function (_, k) {
+        return '<i class="' + (k === book.index ? "on" : "") + '"></i>';
+      })
+      .join("");
+    return (
+      '<nav class="c-pager sans" aria-label="Páginas del cuadernillo">' +
+      prev +
+      '<span class="c-dots" aria-hidden="true">' + dots + "</span>" +
+      '<span class="sr-only">Página ' + (book.index + 1) + " de " + book.hashes.length + "</span>" +
+      next +
+      "</nav>"
+    );
+  }
+
+  function renderEmptyState() {
+    return (
+      '<main class="c-page c-portada" tabindex="-1">' +
       '<div class="c-in">' +
       '<img class="c-emblem" src="favicon.svg" alt="" width="60" height="60">' +
       '<p class="sem">Próximamente</p>' +
@@ -95,21 +339,158 @@
       '<p class="texto c-vacio-nota">Todavía no hemos estrenado el primer reto. Muy pronto aparecerá aquí la primera palabra para empezar a escribir.</p>' +
       '<nav class="c-enlaces sans" aria-label="Enlaces del proyecto">' +
       '<a href="feed.xml">Aviso semanal (Atom)</a>' +
-      '<a href="' +
-      escapeHtml(safeRepoUrl) +
-      '" target="_blank" rel="noopener">Repositorio en GitHub</a>' +
+      '<a href="' + escapeHtml(state.repoUrl) + '" target="_blank" rel="noopener">Repositorio en GitHub</a>' +
       "</nav>" +
       "</div>" +
       "</main>"
     );
   }
 
+  // ---------- Menú ☰ ----------
+
+  function renderMenu() {
+    var list = weeks();
+    var weekList = list.length
+      ? '<h2 class="c-sheet-h">Semanas</h2><ul class="c-sheet-list">' +
+        list
+          .map(function (w) {
+            return '<li><a href="' + weekHash(w) + '" data-close-menu>' +
+              '<span class="serif">' + escapeHtml(w.challenge.theme) + "</span>" +
+              '<span class="muted">Semana ' + w.week + " · " + w.year + " · " +
+              plural(w.stories.length, "microrrelato", "microrrelatos") + "</span></a></li>";
+          })
+          .join("") +
+        "</ul>"
+      : "";
+    return (
+      '<div class="c-sheet sans" role="dialog" aria-modal="true" aria-label="Menú">' +
+      '<div class="c-sheet-in">' +
+      '<div class="c-sheet-top"><button type="button" class="c-cerrar" data-menu aria-label="Cerrar el menú">×</button></div>' +
+      weekList +
+      '<h2 class="c-sheet-h">Apariencia</h2>' +
+      renderAppearanceControl() +
+      "</div>" +
+      "</div>"
+    );
+  }
+
+  function setMenu(open) {
+    state.menuOpen = open;
+    var holder = document.getElementById("menu");
+    if (!holder) return;
+    holder.innerHTML = open ? renderMenu() : "";
+    document.body.style.overflow = open ? "hidden" : "";
+    var toggle = document.querySelector(".c-top [data-menu]");
+    if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      var close = holder.querySelector(".c-cerrar");
+      if (close) close.focus();
+    } else if (toggle) {
+      toggle.focus({ preventScroll: true });
+    }
+  }
+
+  // ---------- Pintado ----------
+
+  function pageTitle(route) {
+    if (!route) return SITE_TITLE;
+    var week = route.week;
+    var base = "Semana " + week.week + " · " + week.challenge.theme;
+    if (route.story) {
+      var label = route.story.title || "Microrrelato de @" + route.story.author;
+      return label + " — " + base + " — " + SITE_TITLE;
+    }
+    if (route.end) return "Fin de la semana " + week.week + " — " + SITE_TITLE;
+    return base + " — " + SITE_TITLE;
+  }
+
+  function render() {
+    var app = document.getElementById("app");
+    if (!app) return;
+    var route = currentRoute();
+    var page;
+    if (!route) {
+      state.book = null;
+      page = renderEmptyState();
+    } else {
+      state.book = weekBook(route);
+      if (route.story) page = renderStory(route.week, route.story);
+      else if (route.end) page = renderEnd(route.week);
+      else page = renderCover(route.week);
+    }
+    app.innerHTML =
+      renderTopBar() +
+      page +
+      (state.book ? renderPager(state.book) : "") +
+      '<div id="menu"></div>';
+    document.title = pageTitle(route);
+    if (state.menuOpen) setMenu(true);
+    window.scrollTo(0, 0);
+    if (state.rendered) {
+      var main = app.querySelector("main");
+      if (main) main.focus({ preventScroll: true });
+    }
+    state.rendered = true;
+  }
+
+  function reveal(button) {
+    state.revealed[button.dataset.reveal] = true;
+    var gate = button.closest("[data-gate]");
+    if (!gate) return;
+    var hidden = gate.querySelector(".oculto");
+    gate.replaceWith.apply(gate, Array.prototype.slice.call(hidden.childNodes));
+    var text = document.querySelector("[data-story-text]");
+    if (text) text.focus({ preventScroll: true });
+  }
+
+  // ---------- Eventos ----------
+
   function bindEvents() {
     document.addEventListener("click", function (event) {
-      var btn = event.target.closest("[data-appearance-option]");
-      if (!btn) return;
-      manualAppearance = true;
-      applyAppearance(btn.dataset.appearanceOption);
+      var target = event.target.closest(
+        "[data-appearance-option],[data-menu],[data-reveal],[data-close-menu]"
+      );
+      if (!target) return;
+      if (target.dataset.appearanceOption) {
+        manualAppearance = true;
+        applyAppearance(target.dataset.appearanceOption);
+      } else if ("menu" in target.dataset) {
+        setMenu(!state.menuOpen);
+      } else if (target.dataset.reveal) {
+        reveal(target);
+      } else if ("closeMenu" in target.dataset) {
+        setMenu(false);
+      }
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && state.menuOpen) {
+        setMenu(false);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (event.target.closest && event.target.closest("input, textarea, select, [contenteditable]")) return;
+      if (event.key === "ArrowLeft") goTo(-1);
+      else if (event.key === "ArrowRight") goTo(1);
+    });
+
+    var touchStart = null;
+    window.addEventListener("touchstart", function (event) {
+      touchStart = event.touches.length === 1
+        ? { x: event.touches[0].clientX, y: event.touches[0].clientY }
+        : null;
+    }, { passive: true });
+    window.addEventListener("touchend", function (event) {
+      if (!touchStart || state.menuOpen) return;
+      var dx = event.changedTouches[0].clientX - touchStart.x;
+      var dy = event.changedTouches[0].clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      goTo(dx < 0 ? 1 : -1);
+    }, { passive: true });
+
+    window.addEventListener("hashchange", function () {
+      if (state.catalog) render();
     });
 
     if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
@@ -121,8 +502,7 @@
   }
 
   function boot() {
-    var app = document.getElementById("app");
-    if (!app) return;
+    if (!document.getElementById("app")) return;
 
     applyAppearance(currentAppearance);
     bindEvents();
@@ -133,14 +513,13 @@
         return response.json();
       })
       .then(function (catalog) {
-        var repoUrl =
-          catalog && typeof catalog.repoUrl === "string"
-            ? catalog.repoUrl
-            : REPO_URL;
-        app.innerHTML = renderEmptyState(repoUrl);
+        if (catalog && /^https?:\/\//i.test(catalog.repoUrl)) state.repoUrl = catalog.repoUrl;
+        state.catalog = catalog && Array.isArray(catalog.weeks) ? catalog : { weeks: [] };
+        render();
       })
       .catch(function () {
-        app.innerHTML = renderEmptyState(REPO_URL);
+        state.catalog = { weeks: [] };
+        render();
       });
   }
 
