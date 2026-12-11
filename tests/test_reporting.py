@@ -97,6 +97,22 @@ class JobSummaryTest(unittest.TestCase):
         self.assertIn("Todo está en orden", summary)
         self.assertNotIn("###", summary)
 
+    def test_errors_only_in_other_files_say_the_pull_request_is_blocked_without_blaming_the_author(self) -> None:
+        import messages
+
+        errors = [
+            issue("retos/2026/w49/luis/viejo.md", "cuerpo-vacio"),
+            issue("banco/retos.json", "banco-texto-vacio", 4, donde="`temas`"),
+        ]
+
+        summary = messages.resumen(errors, [], [f"{W50}/ana/el-faro.md"])
+
+        self.assertNotIn("Todo está en orden", summary)
+        self.assertNotIn("No tienes que hacer nada: quien", summary)
+        self.assertIn("bloqueada por 2 errores en archivos que no son de esta Pull Request", summary)
+        self.assertIn("No es culpa tuya", summary)
+        self.assertNotIn("viejo.md", summary)
+
     def test_warnings_only_say_it_will_be_published(self) -> None:
         import messages
 

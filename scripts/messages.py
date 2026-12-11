@@ -253,6 +253,13 @@ def resumen(errores: list, avisos: list, archivos: list[str]) -> str:
     partes = ["## ¡Gracias por tu microrrelato!" if con_relatos else "## Validación de la Pull Request", ""]
     if propios_e:
         partes.append("Antes de publicarlo hay que arreglar algo. Cada punto te dice qué pasa y cómo solucionarlo.")
+    elif ajenos:
+        errores_ajenos = "1 error" if ajenos == 1 else f"{ajenos} errores"
+        partes.append(
+            f"Tu parte está en orden, pero la Pull Request queda bloqueada por {errores_ajenos} "
+            "en archivos que no son de esta Pull Request. No es culpa tuya ni tienes que tocar nada: "
+            "quien mantiene el proyecto lo arreglará y entonces se podrá aceptar."
+        )
     elif propios_a:
         partes.append("Todo listo: se publicará en cuanto se acepte la Pull Request. Te dejamos alguna nota por si te sirve.")
     else:
@@ -261,12 +268,12 @@ def resumen(errores: list, avisos: list, archivos: list[str]) -> str:
         partes += ["", "### Tienes que arreglar esto", "", *map(_punto, propios_e)]
     if propios_a:
         partes += ["", "### Solo para que lo sepas", "", *map(_punto, propios_a)]
-    if ajenos:
+    if propios_e and ajenos:
         problemas = "1 problema" if ajenos == 1 else f"{ajenos} problemas"
         partes += [
             "",
             f"> Además hay {problemas} en archivos que no son de esta Pull Request. "
-            "No tienes que hacer nada: quien mantiene el proyecto se encargará.",
+            "Esos no son cosa tuya: quien mantiene el proyecto se encargará.",
         ]
     return "\n".join(partes) + "\n"
 
