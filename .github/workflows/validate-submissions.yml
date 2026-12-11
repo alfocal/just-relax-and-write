@@ -1,0 +1,43 @@
+name: Validar envíos
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validar-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+        with:
+          # El checkout es el commit de merge de la PR: con su primer padre
+          # (la punta de la rama base) basta para saber qué archivos cambia.
+          fetch-depth: 2
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Archivos de la Pull Request
+        id: archivos
+        # core.quotePath=false deja las tildes tal cual en vez de escaparlas.
+        run: |
+          git -c core.quotePath=false diff --name-only --diff-filter=d HEAD^1 HEAD \
+            > "$RUNNER_TEMP/archivos-pr.txt"
+          cat "$RUNNER_TEMP/archivos-pr.txt"
+
+      - name: Pruebas unitarias
+        run: python3 -m unittest discover -s tests
+
+      - name: Validación estricta
+        # Corre aunque fallen las pruebas: el Job Summary es lo que lee el Autor.
+        if: ${{ !cancelled() && steps.archivos.outcome == 'success' }}
+        run: python3 scripts/build_site.py --strict --changed-files "$RUNNER_TEMP/archivos-pr.txt"
