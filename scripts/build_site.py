@@ -16,6 +16,7 @@ from pathlib import Path
 
 from frontmatter import FrontmatterError, normalize_key, parse_frontmatter
 from markdown_lite import plain_text, render_body, render_note, word_count
+from share_pages import write_share_pages
 
 SITE_URL = "https://alfocal.github.io/just-relax-and-write/"
 REPO_URL = "https://github.com/alfocal/just-relax-and-write"
@@ -288,6 +289,7 @@ def build_site(
         _render_atom_feed(generated_at),
         encoding="utf-8",
     )
+    write_share_pages(weeks, docs_dir)
 
     builder.result.weeks = weeks
     return builder.result
