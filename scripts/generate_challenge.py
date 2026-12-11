@@ -47,13 +47,13 @@ class GenerationError(Exception):
     """El Reto no se puede generar con los datos dados (mensaje para quien lo lanza)."""
 
 
-def _pending(pool: list[str], drawn: list[str]) -> list[str]:
-    """Textos de `pool` que aún no han salido en la vuelta actual.
+def _pending(candidates: list[str], drawn: list[str]) -> list[str]:
+    """Textos de `candidates` que aún no han salido en la vuelta actual.
 
-    Recorre lo ya sorteado en orden: cuando una vuelta agota `pool`, empieza otra.
-    Lo sorteado que no está en `pool` (retos manuales) no cuenta.
+    Recorre lo ya sorteado en orden: cuando una vuelta agota `candidates`, empieza otra.
+    Lo sorteado que no está en `candidates` (retos manuales) no cuenta.
     """
-    keys = {normalize_text(text) for text in pool}
+    keys = {normalize_text(text) for text in candidates}
     used: set[str] = set()
     for text in drawn:
         key = normalize_text(text)
@@ -61,7 +61,7 @@ def _pending(pool: list[str], drawn: list[str]) -> list[str]:
             used.add(key)
             if used >= keys:
                 used.clear()
-    return [text for text in pool if normalize_text(text) not in used]
+    return [text for text in candidates if normalize_text(text) not in used]
 
 
 def available_themes(bank: dict, history: list[dict]) -> list[str]:
@@ -115,13 +115,13 @@ def draw(
                 raise GenerationError("El Banco de retos no tiene Restricciones que sortear.")
             previous = history[-1]["categoria"] if history else None
             categoria = rng.choice([cat for cat in categories if cat != previous] or categories)
-        pool = available_restrictions(bank, history, categoria)
-        if not pool:
+        candidates = available_restrictions(bank, history, categoria)
+        if not candidates:
             raise GenerationError(
                 f"El Banco de retos no tiene Restricciones en «{categoria}»: "
                 "elige otra categoria o da también la restriccion."
             )
-        restriccion = rng.choice(pool)
+        restriccion = rng.choice(candidates)
     return {"tema": tema, "categoria": categoria, "restriccion": restriccion}
 
 
