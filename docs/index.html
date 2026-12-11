@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es" data-appearance="papel">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Just Relax and Write</title>
+  <meta name="description" content="Microrrelatos semanales entre amigos">
+  <meta name="theme-color" content="#f6f1e7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Relax &amp; Write">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="Just Relax and Write">
+  <meta property="og:title" content="Just Relax and Write">
+  <meta property="og:description" content="Microrrelatos semanales entre amigos">
+  <meta property="og:url" content="https://alfocal.github.io/just-relax-and-write/">
+  <meta property="og:image" content="https://alfocal.github.io/just-relax-and-write/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.png" type="image/png" sizes="512x512">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+  <link rel="alternate" type="application/atom+xml" title="Just Relax and Write — Retos semanales" href="feed.xml">
+  <link rel="stylesheet" href="style.css">
+
+  <script>
+    (function () {
+      var colors = { papel: "#f6f1e7", sepia: "#efe2c6", noche: "#1d2026" };
+      var initial = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "noche"
+        : "papel";
+      document.documentElement.dataset.appearance = initial;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", colors[initial]);
+    })();
+  </script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <noscript>
+      <main class="c-page c-portada">
+        <div class="c-in">
+          <img class="c-emblem" src="favicon.svg" alt="" width="60" height="60">
+          <h1 class="titulo-vacio">Just Relax and Write</h1>
+          <p class="subtitulo">Microrrelatos semanales entre amigos</p>
+          <hr class="c-rule">
+          <p class="texto c-vacio-nota">Activa JavaScript para leer el cuadernillo interactivo, o suscríbete al aviso semanal por Atom.</p>
+          <p class="c-enlaces sans">
+            <a href="feed.xml">Aviso semanal (Atom)</a>
+            <a href="https://github.com/alfocal/just-relax-and-write" rel="noopener">Repositorio en GitHub</a>
+          </p>
+        </div>
+      </main>
+    </noscript>
+  </div>
+</body>
+</html>
