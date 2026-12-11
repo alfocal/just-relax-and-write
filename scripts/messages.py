@@ -196,3 +196,83 @@ def titulo(code: str) -> str:
 def enlace(code: str) -> str:
     """Sección de la guía de participación (o del Banco de retos) que lo explica."""
     return CATALOGO[code].seccion
+
+
+# Formatos de salida. `issue` es un `build_site.Issue` (path, code, message, line).
+
+def _escape_data(text: str) -> str:
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def _escape_property(text: str) -> str:
+    return _escape_data(text).replace(":", "%3A").replace(",", "%2C")
+
+
+def anotacion(issue, nivel: str) -> str:
+    """Comando de workflow de GitHub Actions (`::error` / `::warning`) en una línea."""
+    props = [f"file={_escape_property(issue.path)}"]
+    if issue.line:
+        props.append(f"line={issue.line}")
+    props.append(f"title={_escape_property(titulo(issue.code))}")
+    data = f"{issue.message} Más información: {enlace(issue.code)}"
+    return f"::{nivel} {','.join(props)}::{_escape_data(data)}"
+
+
+def linea(issue, nivel: str) -> str:
+    """Versión legible en la terminal, la misma en la CLI y en preview.py."""
+    etiqueta = "error" if nivel == "error" else "aviso"
+    donde = issue.path + (f", línea {issue.line}" if issue.line else "")
+    return f"{etiqueta} en {donde}:\n  {issue.message}\n  Más información: {enlace(issue.code)}"
+
+
+def _es_de_la_pr(issue, archivos: list[str]) -> bool:
+    return any(f == issue.path or f.startswith(issue.path + "/") for f in archivos)
+
+
+def _es_microrrelato(path: str) -> bool:
+    return (
+        path.startswith("retos/")
+        and path.lower().endswith(".md")
+        and path != "retos/README.md"
+        and not path.endswith("/reto.md")
+    )
+
+
+def _punto(issue) -> str:
+    donde = f"`{issue.path}`" + (f" (línea {issue.line})" if issue.line else "")
+    return (
+        f"- **{titulo(issue.code)}** · {donde}  \n"
+        f"  {issue.message} [Más información]({enlace(issue.code)})"
+    )
+
+
+def resumen(errores: list, avisos: list, archivos: list[str]) -> str:
+    """Job Summary en Markdown centrado en los archivos de la Pull Request.
+
+    Detalla solo los problemas de `archivos` (o de las carpetas que los
+    contienen) y menciona cuántos errores hay fuera, porque también bloquean.
+    """
+    propios_e = [i for i in errores if _es_de_la_pr(i, archivos)]
+    propios_a = [i for i in avisos if _es_de_la_pr(i, archivos)]
+    ajenos = len(errores) - len(propios_e)
+
+    con_relatos = any(_es_microrrelato(f) for f in archivos)
+    partes = ["## ¡Gracias por tu microrrelato!" if con_relatos else "## Validación de la Pull Request", ""]
+    if propios_e:
+        partes.append("Antes de publicarlo hay que arreglar algo. Cada punto te dice qué pasa y cómo solucionarlo.")
+    elif propios_a:
+        partes.append("Todo listo: se publicará en cuanto se acepte la Pull Request. Te dejamos alguna nota por si te sirve.")
+    else:
+        partes.append("Todo está en orden. Quien mantiene el proyecto lo revisará pronto.")
+    if propios_e:
+        partes += ["", "### Tienes que arreglar esto", "", *map(_punto, propios_e)]
+    if propios_a:
+        partes += ["", "### Solo para que lo sepas", "", *map(_punto, propios_a)]
+    if ajenos:
+        problemas = "1 problema" if ajenos == 1 else f"{ajenos} problemas"
+        partes += [
+            "",
+            f"> Además hay {problemas} en archivos que no son de esta Pull Request. "
+            "No tienes que hacer nada: quien mantiene el proyecto se encargará.",
+        ]
+    return "\n".join(partes) + "\n"

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -478,6 +479,33 @@ def build_site(
     return builder.result
 
 
+def read_changed_files(source: str) -> list[str]:
+    """Lista de rutas (una por línea) desde un archivo o desde stdin con `-`."""
+    text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def report(result: BuildResult, changed_files: list[str] | None = None) -> None:
+    """Cuenta los problemas: anotaciones en GitHub Actions y texto legible en local.
+
+    Con la lista de archivos de la Pull Request escribe además el Job Summary.
+    """
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for issue in result.errors:
+            print(messages.anotacion(issue, "error"))
+        for issue in result.warnings:
+            print(messages.anotacion(issue, "warning"))
+    else:
+        for issue in result.errors:
+            print(messages.linea(issue, "error"), file=sys.stderr)
+        for issue in result.warnings:
+            print(messages.linea(issue, "warning"), file=sys.stderr)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary and changed_files is not None:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(messages.resumen(result.errors, result.warnings, changed_files))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Genera docs/data.json y docs/feed.xml para Just Relax and Write."
@@ -493,10 +521,16 @@ def main(argv: list[str] | None = None) -> int:
         default=Path(__file__).resolve().parent.parent,
         help="Directorio raíz del repositorio.",
     )
+    parser.add_argument(
+        "--changed-files",
+        metavar="ARCHIVO",
+        help="Archivo con las rutas modificadas en la Pull Request, una por línea "
+        "(o '-' para leerlas de stdin). Centra el Job Summary en ellas.",
+    )
     args = parser.parse_args(argv)
+    changed = read_changed_files(args.changed_files) if args.changed_files else None
     result = build_site(args.root, strict=args.strict)
-    for issue in result.errors:
-        print(f"error: {issue.path}: {issue.message}", file=sys.stderr)
+    report(result, changed)
     if args.strict and result.errors:
         return 1
     return 0
