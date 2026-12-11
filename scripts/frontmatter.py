@@ -100,3 +100,18 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
 
     body = "\n".join(lines[closing + 1 :])
     return meta, body
+
+
+def key_lines(text: str) -> dict[str, int]:
+    """Línea (contando desde 1) de cada clave normalizada del frontmatter."""
+    lines = normalize_newlines(text).split("\n")
+    found: dict[str, int] = {}
+    if not lines or lines[0].strip() != FENCE:
+        return found
+    for i, line in enumerate(lines[1:], start=2):
+        if line.strip() == FENCE:
+            break
+        match = _KEY_LINE.match(line)
+        if match and not line[0].isspace():
+            found.setdefault(normalize_key(match.group(1)), i)
+    return found

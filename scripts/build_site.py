@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from frontmatter import FrontmatterError, normalize_key, parse_frontmatter
+import messages
+from frontmatter import FrontmatterError, key_lines, normalize_key, parse_frontmatter
 from markdown_lite import plain_text, render_body, render_note, word_count
 
 SITE_URL = "https://alfocal.github.io/just-relax-and-write/"
@@ -32,6 +33,10 @@ HEADING = re.compile(r"^#(?!#)\s+(.+?)\s*#*\s*$")
 IGNORED_FILES = {".DS_Store", "Thumbs.db"}
 COPY_DIR = re.compile(r"\s(?:copia|copy)(?:\s\d+)?$", re.IGNORECASE)
 CHALLENGE_KEYS = ("tema", "categoria", "restriccion")
+STORY_KEYS = ("titulo", "aviso", "nota")
+WORD_TARGET = 250
+PLACEHOLDER_AUTHOR = "tu-usuario"
+RETOS_ROOT_FILES = {"README.md", "LICENSE"}
 
 
 @dataclass
@@ -61,6 +66,20 @@ def slugify(name: str) -> str:
 
 def _is_ignored(path: Path) -> bool:
     return path.name in IGNORED_FILES or (path.is_dir() and bool(COPY_DIR.search(path.name)))
+
+
+def _is_markdown(path: Path) -> bool:
+    return path.suffix.lower() == ".md"
+
+
+def _visible_files(folder: Path) -> list[Path]:
+    """Archivos de una carpeta y sus subcarpetas, sin los ignorados en silencio."""
+    files: list[Path] = []
+    for path in sorted(folder.iterdir()):
+        if _is_ignored(path):
+            continue
+        files.extend(_visible_files(path) if path.is_dir() else [path])
+    return files
 
 
 def resolve_title(meta_title: str | None, body: str) -> tuple[str | None, str]:
@@ -113,37 +132,48 @@ class _CatalogBuilder:
     def rel(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix()
 
-    def error(self, path: Path, code: str, message: str, line: int | None = None) -> None:
-        self.result.errors.append(Issue(self.rel(path), code, message, line))
+    def error(self, path: Path, code: str, line: int | None = None, **params: object) -> None:
+        self.result.errors.append(Issue(self.rel(path), code, messages.texto(code, **params), line))
+
+    def warning(self, path: Path, code: str, line: int | None = None, **params: object) -> None:
+        self.result.warnings.append(Issue(self.rel(path), code, messages.texto(code, **params), line))
 
     def read(self, path: Path) -> str | None:
         try:
             return path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
-            self.error(path, "utf8-invalido", "El archivo no está guardado en UTF-8 válido.")
+            self.error(path, "utf8-invalido")
             return None
 
-    def parse(self, path: Path) -> tuple[dict[str, str], str] | None:
+    def parse(self, path: Path) -> tuple[dict[str, str], str, str] | None:
+        """Devuelve `(metadatos, cuerpo, texto completo)` o None si no se puede leer."""
         text = self.read(path)
         if text is None:
             return None
         try:
-            return parse_frontmatter(text)
+            return (*parse_frontmatter(text), text)
         except FrontmatterError as exc:
-            self.error(path, exc.code, str(exc), exc.line)
+            self.error(path, exc.code, exc.line, linea=exc.line)
             return None
 
     def weeks(self) -> list[dict]:
         retos = self.root / "retos"
         found: list[tuple[int, int, Path]] = []
         if retos.is_dir():
-            for year_dir in retos.iterdir():
-                if not (year_dir.is_dir() and YEAR_DIR.match(year_dir.name)):
+            for top in sorted(retos.iterdir()):
+                if _is_ignored(top) or (top.is_file() and top.name in RETOS_ROOT_FILES):
                     continue
-                for week_dir in year_dir.iterdir():
+                if not (top.is_dir() and YEAR_DIR.match(top.name)):
+                    self.misplaced(top)
+                    continue
+                for week_dir in sorted(top.iterdir()):
                     match = WEEK_DIR.match(week_dir.name)
+                    if _is_ignored(week_dir):
+                        continue
                     if week_dir.is_dir() and match:
-                        found.append((int(year_dir.name), int(match.group(1)), week_dir))
+                        found.append((int(top.name), int(match.group(1)), week_dir))
+                    else:
+                        self.misplaced(week_dir)
         weeks = []
         for year, number, week_dir in sorted(found, reverse=True):
             week = self.week(year, number, week_dir)
@@ -151,22 +181,22 @@ class _CatalogBuilder:
                 weeks.append(week)
         return weeks
 
-    def week(self, year: int, number: int, week_dir: Path) -> dict | None:
-        reto = week_dir / "reto.md"
+    def misplaced(self, path: Path) -> None:
+        """Todo lo que cuelga de `retos/` fuera de `retos/<YYYY>/w<WW>/`."""
+        for file in (_visible_files(path) if path.is_dir() else [path]) or [path]:
+            self.error(file, "semana-mal-ubicada", ruta=self.rel(file))
+
+    def challenge(self, year: int, number: int, reto: Path) -> tuple[dict, date, date] | None:
+        """Ficha del Reto con sus fechas, o None si falta o no es válida."""
         if not reto.is_file():
-            self.error(reto, "reto-ausente", "La semana no tiene ficha reto.md.")
             return None
         parsed = self.parse(reto)
         if parsed is None:
             return None
-        meta, _ = parsed
+        meta = parsed[0]
         missing = [key for key in CHALLENGE_KEYS if key not in meta]
         if missing:
-            self.error(
-                reto,
-                "reto-incompleto",
-                "A la ficha del Reto le faltan claves: " + ", ".join(missing) + ".",
-            )
+            self.error(reto, "reto-incompleto", faltan=", ".join(missing))
             return None
         try:
             start = date.fromisocalendar(year, number, 1)
@@ -174,18 +204,32 @@ class _CatalogBuilder:
             start = date.fromisoformat(meta["inicio"]) if "inicio" in meta else start
             end = date.fromisoformat(meta["fin"]) if "fin" in meta else end
         except ValueError:
-            self.error(reto, "reto-fechas", "La semana o las fechas inicio/fin no son válidas.")
+            self.error(reto, "reto-fechas")
             return None
+        return meta, start, end
 
+    def week(self, year: int, number: int, week_dir: Path) -> dict | None:
         week_id = f"{year}/w{number:02d}"
+        reto = week_dir / "reto.md"
+        entries = [p for p in sorted(week_dir.iterdir()) if p != reto and not _is_ignored(p)]
+        challenge = self.challenge(year, number, reto)
+        if challenge is None:
+            files = [f for p in entries for f in (_visible_files(p) if p.is_dir() else [p])]
+            if not reto.is_file() and not files:
+                self.error(reto, "reto-ausente")
+            for file in files:
+                self.error(file, "semana-sin-reto", semana=week_id)
+            return None
+        meta, start, end = challenge
+
         stories = []
-        for author_dir in sorted(p for p in week_dir.iterdir() if p.is_dir()):
-            if _is_ignored(author_dir):
-                continue
-            for path in sorted(author_dir.glob("*.md")):
-                story = self.story(week_id, author_dir.name, path)
-                if story is not None:
-                    stories.append(story)
+        for path in entries:
+            if path.is_dir():
+                stories.extend(self.author(week_id, path))
+            elif _is_markdown(path):
+                self.error(path, "relato-sin-carpeta", archivo=path.name, semana=week_id)
+            else:
+                self.warning(path, "archivo-extra", archivo=path.name)
         stories.sort(key=lambda s: (s["arrivedAt"], s["author"].casefold(), s["author"], s["filename"]))
 
         return {
@@ -203,19 +247,61 @@ class _CatalogBuilder:
             "stories": stories,
         }
 
+    def author(self, week_id: str, author_dir: Path) -> list[dict]:
+        """Microrrelatos válidos de una carpeta de Autor."""
+        entries = [p for p in sorted(author_dir.iterdir()) if not _is_ignored(p)]
+        files = [p for p in entries if p.is_file()]
+        md_files = [p for p in files if _is_markdown(p)]
+        if author_dir.name.casefold() == PLACEHOLDER_AUTHOR:
+            for path in md_files or files or [author_dir]:
+                self.error(path, "carpeta-tu-usuario")
+            return []
+        for sub in (p for p in entries if p.is_dir()):
+            for path in _visible_files(sub) or [sub]:
+                self.error(path, "autor-subcarpeta", archivo=self.rel(path))
+        for path in files:
+            if not md_files:
+                self.error(path, "autor-sin-md", autor=author_dir.name)
+            elif not _is_markdown(path):
+                self.warning(path, "archivo-extra", archivo=path.name)
+        if not files and not any(p.is_dir() for p in entries):
+            self.error(author_dir, "autor-sin-md", autor=author_dir.name)
+
+        by_slug: dict[str, list[Path]] = {}
+        for path in md_files:
+            by_slug.setdefault(slugify(path.stem), []).append(path)
+        stories = []
+        for path in md_files:
+            slug = slugify(path.stem)
+            same = [p for p in by_slug[slug] if p != path]
+            if slug and same:
+                others = ", ".join(f"`{p.name}`" for p in same)
+                self.error(path, "slug-duplicado", archivo=path.name, slug=slug, otros=others)
+                continue
+            story = self.story(week_id, author_dir.name, path)
+            if story is not None:
+                stories.append(story)
+        return stories
+
     def story(self, week_id: str, author: str, path: Path) -> dict | None:
         parsed = self.parse(path)
         if parsed is None:
             return None
-        meta, body = parsed
+        meta, body, text = parsed
         slug = slugify(path.stem)
         if not slug:
-            self.error(path, "slug-vacio", "El nombre del archivo no tiene letras ni números.")
+            self.error(path, "slug-vacio", archivo=path.name)
             return None
         title, body = resolve_title(meta.get("titulo"), body)
         if not body.strip():
-            self.error(path, "cuerpo-vacio", "El cuerpo del microrrelato está vacío.")
+            self.error(path, "cuerpo-vacio")
             return None
+        lines = key_lines(text)
+        for key in sorted((k for k in meta if k not in STORY_KEYS), key=lambda k: lines.get(k, 0)):
+            self.warning(path, "clave-desconocida", lines.get(key), clave=key)
+        words = word_count(body)
+        if words > WORD_TARGET:
+            self.warning(path, "palabras-de-mas", palabras=words)
         note = meta.get("nota")
         return {
             "slug": slug,
@@ -226,7 +312,7 @@ class _CatalogBuilder:
             "authorNoteHtml": render_note(note) if note else None,
             "bodyHtml": render_body(body),
             "plainText": plain_text(body),
-            "wordCount": word_count(body),
+            "wordCount": words,
             "arrivedAt": _format_utc(git_arrival(self.root, path) or self.now),
             "sharePath": f"r/{week_id}/{author}/{slug}/",
         }

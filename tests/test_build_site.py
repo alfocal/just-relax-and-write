@@ -314,7 +314,10 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([w["id"] for w in data["weeks"]], ["2026/w50"])
         self.assertEqual(
             [(e.path, e.code) for e in result.errors],
-            [("retos/2026/w51/reto.md", "reto-incompleto")],
+            [
+                ("retos/2026/w51/reto.md", "reto-incompleto"),
+                ("retos/2026/w51/ana/x.md", "semana-sin-reto"),
+            ],
         )
 
     def test_ignores_system_files_next_to_stories(self) -> None:
