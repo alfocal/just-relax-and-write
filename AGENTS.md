@@ -58,6 +58,8 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 - `scripts/messages.py` centraliza los textos de validación en tuteo compartidos por `build_site.py` y `preview.py`.
 - `slug` se deriva del nombre del archivo `.md` en minúsculas ASCII con guiones; `--strict` falla si queda vacío, si colisiona con otro archivo del mismo **Autor** en la misma semana o si la carpeta del **Autor** se llama literalmente `tu-usuario`.
 - `arrivedAt` sale del historial de Git (`git log --follow`), por lo que `deploy-pages.yml` hace checkout con `fetch-depth: 0`. La vista de **Autor** ordena por `arrivedAt` descendente agrupando carpetas de **Autor** sin distinguir mayúsculas.
+- `scripts/share_pages.py` regenera `docs/r/` desde cero en cada build (retirar un relato deja sin servicio su enlace); la carpeta de **Autor** va tal cual en disco y codificada con porcentajes en `og:url` y en el hash. Con **Aviso de contenido**, la tarjeta nunca muestra texto del relato (sin título, usa `Microrrelato de <autor>`).
+- `scripts/feed.py` publica los últimos 52 **Retos** con fechas de la llegada en Git de `reto.md` (o `inicio` a las 07:17 `Europe/Madrid`); el `<updated>` del feed es el de su entrada más reciente.
 - `reto.md` admite cualquier `categoria` no vacía (para retos manuales o `"Especial"`); la validación estricta de las 5 categorías aplica solo a `banco/retos.json`.
 
 ## Agent skills
