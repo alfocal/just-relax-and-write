@@ -1,0 +1,59 @@
+name: Proponer Tema o Restricción
+description: Sugiere un nuevo Tema o una nueva Restricción para el Banco de retos.
+title: "Propuesta para el Banco: "
+labels:
+  - banco
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por aportar ideas al **Banco de retos**.
+
+        - Un **Tema** es una palabra evocadora que sirva como punto de partida libre.
+        - Una **Restricción** es una condición creativa ligera y compatible con un **Microrrelato** de unas 250 palabras.
+
+        Revisaremos tu propuesta y, si encaja con el tono del proyecto, la añadiremos a `banco/retos.json`.
+
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      description: ¿Qué quieres proponer?
+      options:
+        - Tema
+        - Restricción
+    validations:
+      required: true
+
+  - type: input
+    id: propuesta
+    attributes:
+      label: Propuesta
+      description: Escribe la palabra del Tema o la frase breve de la Restricción.
+      placeholder: "Ej.: Brújula · o · Termina con una pregunta"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: categoria
+    attributes:
+      label: Categoría
+      description: Solo para Restricciones. Si propones un Tema, puedes dejar este campo vacío.
+      options:
+        - Tono o género
+        - Elemento obligatorio
+        - Inicio o cierre
+        - Voz / punto de vista
+        - Regla formal ligera
+        - No lo sé
+    validations:
+      required: false
+
+  - type: textarea
+    id: contexto
+    attributes:
+      label: Por qué te gusta o ejemplo
+      description: Opcional. Cuéntanos qué te inspira o cómo te imaginas usándola.
+      placeholder: "Opcional"
+    validations:
+      required: false
