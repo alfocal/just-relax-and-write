@@ -59,3 +59,17 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 - `slug` se deriva del nombre del archivo `.md` en minúsculas ASCII con guiones; `--strict` falla si queda vacío, si colisiona con otro archivo del mismo **Autor** en la misma semana o si la carpeta del **Autor** se llama literalmente `tu-usuario`.
 - `arrivedAt` sale del historial de Git (`git log --follow`), por lo que `deploy-pages.yml` hace checkout con `fetch-depth: 0`. La vista de **Autor** ordena por `arrivedAt` descendente agrupando carpetas de **Autor** sin distinguir mayúsculas.
 - `reto.md` admite cualquier `categoria` no vacía (para retos manuales o `"Especial"`); la validación estricta de las 5 categorías aplica solo a `banco/retos.json`.
+
+## Agent skills
+
+### Gestor de issues
+
+Las issues y specs viven en GitHub Issues (`alfocal/just-relax-and-write`), con la CLI `gh`. Ver `.agents/issue-tracker.md`.
+
+### Etiquetas de triage
+
+Las cinco etiquetas canónicas por defecto (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). Ver `.agents/triage-labels.md`.
+
+### Documentación de dominio
+
+Un solo contexto: `GLOSSARY.md` y `docs/adr/` en la raíz. Ver `.agents/domain.md`.
