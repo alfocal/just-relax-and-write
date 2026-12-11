@@ -559,6 +559,50 @@ h1.sem {
   text-align: right;
 }
 
+/* Buscador del menú */
+.c-buscar input {
+  width: 100%;
+  font: 1rem/1.4 system-ui, -apple-system, sans-serif;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  padding: 0.65rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.c-buscar input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.c-resultados a {
+  display: block;
+}
+
+.c-resultados .serif,
+.c-resultados .c-extracto,
+.c-resultados .muted {
+  display: block;
+  text-align: left;
+}
+
+.c-resultados .c-extracto {
+  font: 0.95rem/1.5 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  margin: 0.25rem 0;
+}
+
+.c-resultados mark {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 2px;
+}
+
+.c-sheet-vacio {
+  color: var(--muted);
+  margin: 1.5rem 0 0;
+}
+
 .c-sheet-top {
   display: flex;
   justify-content: flex-end;

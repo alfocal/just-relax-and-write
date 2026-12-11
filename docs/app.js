@@ -58,6 +58,8 @@
     book: null, // Cuadernillo visible: { hashes: [], index: n }
     authors: null, // Autores agrupados, calculados una vez por catálogo
     menuOpen: false,
+    query: "", // Texto del buscador del menú (#/buscar/<texto>)
+    menuReturn: null, // Ruta a la que vuelve el menú al cerrarse tras buscar
     revealed: {}, // Avisos de contenido ya abiertos en esta visita
     rendered: false,
   };
@@ -226,9 +228,18 @@
   }
 
   // #/  ·  #/<YYYY>/w<WW>  ·  #/<YYYY>/w<WW>/fin  ·  #/<YYYY>/w<WW>/<autor>/<slug>
-  // #/autor/<autor>  ·  #/autor/<autor>/<YYYY>/w<WW>/<slug>
+  // #/autor/<autor>  ·  #/autor/<autor>/<YYYY>/w<WW>/<slug>  ·  #/buscar/<texto>
+  function searchQuery(hash) {
+    var match = /^#\/?buscar(?:\/(.*))?$/.exec(String(hash || ""));
+    return match ? decode(match[1] || "") : null;
+  }
+
   function currentRoute() {
-    var parts = location.hash
+    return routeFor(location.hash);
+  }
+
+  function routeFor(hash) {
+    var parts = String(hash || "")
       .replace(/^#\/?/, "")
       .split("/")
       .filter(Boolean)
@@ -289,6 +300,102 @@
     var next = book.index + offset;
     if (next < 0 || next >= book.hashes.length) return;
     location.hash = book.hashes[next];
+  }
+
+  // ---------- Buscador ----------
+
+  // Minúsculas y sin tildes, conservando la posición de cada carácter original.
+  function fold(text) {
+    var out = "";
+    var positions = [];
+    var source = String(text || "");
+    for (var i = 0; i < source.length; i++) {
+      var piece = source[i].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      for (var k = 0; k < piece.length; k++) positions.push(i);
+      out += piece;
+    }
+    positions.push(source.length);
+    return { text: out, positions: positions };
+  }
+
+  function searchStories(query) {
+    var needle = fold(query.trim()).text;
+    if (!needle) return [];
+    var found = [];
+    weeks().forEach(function (week) {
+      week.stories.forEach(function (story) {
+        var haystack = [
+          story.title,
+          story.plainText,
+          story.author,
+          week.challenge.theme,
+          week.challenge.restriction,
+        ].join("\n");
+        if (fold(haystack).text.indexOf(needle) !== -1) found.push({ week: week, story: story });
+      });
+    });
+    return found;
+  }
+
+  function excerpt(text, query) {
+    var source = String(text || "").replace(/\s+/g, " ").trim();
+    var folded = fold(source);
+    var needle = fold(query.trim()).text;
+    var at = needle ? folded.text.indexOf(needle) : -1;
+    if (at === -1) {
+      return escapeHtml(source.length > 140 ? source.slice(0, 140).replace(/\s+\S*$/, "") + "…" : source);
+    }
+    var start = folded.positions[at];
+    var end = folded.positions[at + needle.length];
+    var from = Math.max(0, start - 50);
+    var to = Math.min(source.length, end + 80);
+    return (from > 0 ? "…" : "") + escapeHtml(source.slice(from, start)) +
+      "<mark>" + escapeHtml(source.slice(start, end)) + "</mark>" +
+      escapeHtml(source.slice(end, to)) + (to < source.length ? "…" : "");
+  }
+
+  function storyLabel(story) {
+    if (story.title) return escapeHtml(story.title);
+    if (story.contentWarning) return "Microrrelato de @" + escapeHtml(story.author);
+    var words = story.plainText.split(/\s+/).filter(Boolean);
+    return "<i>«" + escapeHtml(words.slice(0, 6).join(" ")) + (words.length > 6 ? "…" : "") + "»</i>";
+  }
+
+  function renderSearchResults(query) {
+    if (!query.trim()) return "";
+    var found = searchStories(query);
+    if (!found.length) {
+      return '<p class="c-sheet-vacio">Sin resultados para «' + escapeHtml(query.trim()) + "».</p>";
+    }
+    return (
+      '<h2 class="c-sheet-h">' + plural(found.length, "resultado", "resultados") + "</h2>" +
+      '<ul class="c-sheet-list c-resultados">' +
+      found
+        .map(function (hit) {
+          var story = hit.story;
+          var week = hit.week;
+          var detail = story.contentWarning
+            ? "<b>Aviso de contenido:</b> " + escapeHtml(story.contentWarning)
+            : excerpt(story.plainText, query);
+          return '<li><a href="' + storyHash(week, story) + '" data-close-menu>' +
+            '<span class="serif">' + storyLabel(story) + "</span>" +
+            '<span class="c-extracto">' + detail + "</span>" +
+            '<span class="muted">@' + escapeHtml(story.author) + " · Semana " + week.week +
+            " · " + escapeHtml(week.challenge.theme) + "</span></a></li>";
+        })
+        .join("") +
+      "</ul>"
+    );
+  }
+
+  function updateSearch(query) {
+    state.query = query;
+    var target = query.trim()
+      ? "#/buscar/" + encodeURIComponent(query)
+      : state.menuReturn || "#/";
+    if (location.hash !== target) history.replaceState(null, "", target);
+    var holder = document.querySelector("[data-search-results]");
+    if (holder) holder.innerHTML = renderSearchResults(query);
   }
 
   // ---------- Páginas del Cuadernillo ----------
@@ -485,6 +592,12 @@
       '<div class="c-sheet sans" role="dialog" aria-modal="true" aria-label="Menú">' +
       '<div class="c-sheet-in">' +
       '<div class="c-sheet-top"><button type="button" class="c-cerrar" data-menu aria-label="Cerrar el menú">×</button></div>' +
+      '<form class="c-buscar" role="search" data-search-form>' +
+      '<label class="sr-only" for="c-buscar-q">Buscar en todo el archivo</label>' +
+      '<input id="c-buscar-q" type="search" data-search autocomplete="off" enterkeyhint="search" ' +
+      'placeholder="Buscar en títulos, textos, autores y temas" value="' + escapeHtml(state.query) + '">' +
+      "</form>" +
+      '<div data-search-results aria-live="polite">' + renderSearchResults(state.query) + "</div>" +
       weekList +
       authorList +
       '<h2 class="c-sheet-h">Apariencia</h2>' +
@@ -495,6 +608,14 @@
   }
 
   function setMenu(open) {
+    var searching = searchQuery(location.hash) !== null;
+    if (open && !state.menuOpen && !searching) state.menuReturn = location.hash || "#/";
+    if (!open) {
+      // Al cerrar tras buscar, la ruta vuelve a la página que quedó debajo del menú.
+      if (searching) history.replaceState(null, "", state.menuReturn || "#/");
+      state.query = "";
+      state.menuReturn = null;
+    }
     state.menuOpen = open;
     var holder = document.getElementById("menu");
     if (!holder) return;
@@ -503,8 +624,14 @@
     var toggle = document.querySelector(".c-top [data-menu]");
     if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
     if (open) {
-      var close = holder.querySelector(".c-cerrar");
-      if (close) close.focus();
+      var input = holder.querySelector("[data-search]");
+      if (input && state.query) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      } else {
+        var close = holder.querySelector(".c-cerrar");
+        if (close) close.focus();
+      }
     } else if (toggle) {
       toggle.focus({ preventScroll: true });
     }
@@ -532,7 +659,13 @@
   function render() {
     var app = document.getElementById("app");
     if (!app) return;
-    var route = currentRoute();
+    var query = searchQuery(location.hash);
+    if (query !== null) {
+      // #/buscar/<texto> abre el menú con el buscador sobre la página previa.
+      state.query = query;
+      state.menuOpen = true;
+    }
+    var route = query !== null ? routeFor(state.menuReturn || "#/") : currentRoute();
     var page;
     if (!route) {
       state.book = null;
@@ -555,7 +688,7 @@
     document.title = pageTitle(route);
     if (state.menuOpen) setMenu(true);
     window.scrollTo(0, 0);
-    if (state.rendered) {
+    if (state.rendered && !state.menuOpen) {
       var main = app.querySelector("main");
       if (main) main.focus({ preventScroll: true });
     }
@@ -618,6 +751,19 @@
       if (Math.abs(dx) < SWIPE_MIN || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       goTo(dx < 0 ? 1 : -1);
     }, { passive: true });
+
+    document.addEventListener("input", function (event) {
+      if (event.target.matches && event.target.matches("[data-search]")) {
+        updateSearch(event.target.value);
+      }
+    });
+
+    document.addEventListener("submit", function (event) {
+      if (!event.target.matches("[data-search-form]")) return;
+      event.preventDefault();
+      var input = event.target.querySelector("[data-search]");
+      if (input) input.blur();
+    });
 
     window.addEventListener("hashchange", function () {
       if (state.catalog) render();
