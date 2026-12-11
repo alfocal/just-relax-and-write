@@ -106,12 +106,6 @@ CATALOGO: dict[str, Entrada] = {
         CARPETA,
     ),
     # Errores que bloquean en la ficha del Reto (cosa de quien mantiene el proyecto)
-    "reto-ausente": Entrada(
-        "Falta reto.md",
-        "La semana no tiene ficha `reto.md`.",
-        "Crea la ficha con `semana`, `tema`, `categoria` y `restriccion`, o mueve los archivos a la semana correcta.",
-        VALIDACION,
-    ),
     "reto-incompleto": Entrada(
         "Ficha del Reto incompleta",
         "A la ficha del Reto le faltan claves: {faltan}.",
@@ -226,7 +220,7 @@ def linea(issue, nivel: str) -> str:
 
 
 def _es_de_la_pr(issue, archivos: list[str]) -> bool:
-    return any(f == issue.path or f.startswith(issue.path + "/") for f in archivos)
+    return issue.path in archivos
 
 
 def _es_microrrelato(path: str) -> bool:
@@ -249,8 +243,7 @@ def _punto(issue) -> str:
 def resumen(errores: list, avisos: list, archivos: list[str]) -> str:
     """Job Summary en Markdown centrado en los archivos de la Pull Request.
 
-    Detalla solo los problemas de `archivos` (o de las carpetas que los
-    contienen) y menciona cuántos errores hay fuera, porque también bloquean.
+    Detalla solo los problemas de `archivos` y menciona cuántos errores hay fuera, porque también bloquean.
     """
     propios_e = [i for i in errores if _es_de_la_pr(i, archivos)]
     propios_a = [i for i in avisos if _es_de_la_pr(i, archivos)]

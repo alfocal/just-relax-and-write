@@ -323,6 +323,10 @@ h1.sem {
   hyphens: auto;
 }
 
+.c-portada .tema-autor {
+  font-size: clamp(2.5rem, 10vw, 4.5rem);
+}
+
 .c-portada .restr {
   font: 1.2rem/1.5 "Literata", Charter, "Iowan Old Style", Georgia, serif;
   max-width: 26rem;
@@ -424,6 +428,14 @@ h1.sem {
   justify-content: space-between;
   gap: 0.5rem 1rem;
   flex-wrap: wrap;
+}
+
+.c-rel .by .copiado {
+  text-decoration: none;
+}
+
+.c-rel .by .copiado::before {
+  content: "✓ ";
 }
 
 .aviso-box {
@@ -555,6 +567,165 @@ h1.sem {
   text-align: right;
 }
 
+/* Buscador del menú */
+.c-buscar input {
+  width: 100%;
+  font: 1rem/1.4 system-ui, -apple-system, sans-serif;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 99px;
+  padding: 0.65rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.c-buscar input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.c-resultados a {
+  display: block;
+}
+
+.c-resultados .serif,
+.c-resultados .c-extracto,
+.c-resultados .muted {
+  display: block;
+  text-align: left;
+}
+
+.c-resultados .c-extracto {
+  font: 0.95rem/1.5 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  margin: 0.25rem 0;
+}
+
+.c-resultados mark {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 2px;
+}
+
+.c-sheet-vacio {
+  color: var(--muted);
+  margin: 1.5rem 0 0;
+}
+
+/* Usuario de GitHub (menú y hoja de participación) */
+.c-usuario label,
+.c-hoja label {
+  display: block;
+  font-size: 0.9rem;
+  margin: 0.4rem 0;
+}
+
+.c-usuario-fila {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.c-usuario input,
+.c-hoja input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font: 1rem/1.4 system-ui, -apple-system, sans-serif;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+}
+
+.c-usuario input[aria-invalid="true"],
+.c-hoja input[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+.c-usuario button {
+  font: 0.9rem system-ui, -apple-system, sans-serif;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--accent);
+  border-radius: 99px;
+  padding: 0 1rem;
+  cursor: pointer;
+}
+
+.c-usuario-estado {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.4rem 0 1rem;
+}
+
+.c-usuario-estado.error {
+  color: var(--accent);
+}
+
+.c-avisos p {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* Hoja de participación */
+.c-hoja-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: #0006;
+}
+
+.c-hoja {
+  position: fixed;
+  z-index: 31;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  width: min(100%, 30rem);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  padding: 1.4rem 1.4rem calc(1.6rem + env(safe-area-inset-bottom));
+  box-shadow: 0 -8px 32px #0003;
+  animation: entra 0.2s;
+}
+
+.c-hoja .c-cerrar {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+}
+
+.c-hoja-titulo {
+  font: italic 400 1.6rem/1.2 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  color: var(--accent);
+  margin: 0 2rem 0.6rem 0;
+}
+
+.c-hoja p {
+  margin: 0 0 1rem;
+}
+
+.c-hoja .empezar {
+  display: inline-block;
+  padding: 0.7rem 1.4rem;
+  border: 1px solid var(--accent);
+  border-radius: 99px;
+  text-decoration: none;
+}
+
+.c-hoja .empezar:hover {
+  background: var(--accent-soft);
+}
+
+.c-hoja-guia {
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0 !important;
+}
+
 .c-sheet-top {
   display: flex;
   justify-content: flex-end;
@@ -575,7 +746,8 @@ h1.sem {
 @media (prefers-reduced-motion: reduce) {
   body,
   .c-page,
-  .c-sheet {
+  .c-sheet,
+  .c-hoja {
     transition: none;
     animation: none;
   }

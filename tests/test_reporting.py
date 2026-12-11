@@ -116,13 +116,6 @@ class JobSummaryTest(unittest.TestCase):
         self.assertIn("banco/retos.json", summary)
         self.assertIn("(línea 4)", summary)
 
-    def test_problems_on_a_folder_count_for_files_inside_it(self) -> None:
-        import messages
-
-        summary = messages.resumen([issue(f"{W50}/ana", "autor-sin-md", autor="ana")], [], [f"{W50}/ana/notas.txt"])
-
-        self.assertIn("La carpeta `ana`", summary)
-
 
 class CommandLineTest(unittest.TestCase):
     def setUp(self) -> None:

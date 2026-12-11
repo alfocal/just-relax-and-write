@@ -28,9 +28,15 @@
   <script>
     (function () {
       var colors = { papel: "#f6f1e7", sepia: "#efe2c6", noche: "#1d2026" };
-      var initial = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "noche"
-        : "papel";
+      var saved = null;
+      try {
+        saved = window.localStorage.getItem("relax-and-write:apariencia");
+      } catch (e) {}
+      var initial = colors.hasOwnProperty(saved)
+        ? saved
+        : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "noche"
+          : "papel";
       document.documentElement.dataset.appearance = initial;
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", colors[initial]);

@@ -44,6 +44,7 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 
 - Python ≥ 3.11 solo con librería estándar; HTML/CSS/JS sin dependencias ni bundler. No añadas dependencias sin motivo.
 - **Apariencias** de la web: variables CSS bajo `[data-appearance="papel|sepia|noche"]` en `docs/style.css` (nunca `data-theme`, para no confundirlo con **Tema**). `docs/app.js` actualiza `<meta name="theme-color">` al cambiar de **Apariencia**.
+- Rutas hash de la web: `#/<YYYY>/w<WW>`, `#/<YYYY>/w<WW>/fin`, `#/<YYYY>/w<WW>/<autor>/<slug>`, `#/autor/<autor>`, `#/autor/<autor>/<YYYY>/w<WW>/<slug>` y `#/buscar/<texto>` (abre el menú ☰ con el buscador). `docs/app.js` guarda en `localStorage` la **Apariencia**, el usuario de GitHub y si ya se vio la hoja de participación (claves `relax-and-write:*`); `docs/index.html` aplica la **Apariencia** guardada antes de pintar.
 - Tipografía: **Literata** (SIL OFL) autoalojada en `docs/fonts/` en formato WOFF2 variable (normal y cursiva), sin peticiones a servidores externos.
 - Iconos PWA y Open Graph: `favicon.svg` es la fuente del plumín; `apple-touch-icon.png` (180 px) e `icon-maskable.png` (512 px, zona segura 80 %) llevan fondo opaco; `docs/og-image.png` (1200×630) sirve de imagen compartida para `docs/r/`. Todas las rutas internas son relativas porque la web vive bajo `/just-relax-and-write/`.
 
@@ -60,6 +61,8 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 - `build_site.load_bank(root)` valida `banco/retos.json` (si no existe, no hay error) y devuelve `(banco, problemas)`.
 - `slug` se deriva del nombre del archivo `.md` en minúsculas ASCII con guiones; `--strict` falla si queda vacío, si colisiona con otro archivo del mismo **Autor** en la misma semana o si la carpeta del **Autor** se llama literalmente `tu-usuario`.
 - `arrivedAt` sale del historial de Git (`git log --follow`), por lo que `deploy-pages.yml` hace checkout con `fetch-depth: 0`. La vista de **Autor** ordena por `arrivedAt` descendente agrupando carpetas de **Autor** sin distinguir mayúsculas.
+- `scripts/share_pages.py` regenera `docs/r/` desde cero en cada build (retirar un relato deja sin servicio su enlace); la carpeta de **Autor** va tal cual en disco y codificada con porcentajes en `og:url` y en el hash. Con **Aviso de contenido**, la tarjeta nunca muestra texto del relato (sin título, usa `Microrrelato de <autor>`).
+- `scripts/feed.py` publica los últimos 52 **Retos** con fechas de la llegada en Git de `reto.md` (o `inicio` a las 07:17 `Europe/Madrid`); el `<updated>` del feed es el de su entrada más reciente.
 - `reto.md` admite cualquier `categoria` no vacía (para retos manuales o `"Especial"`); la validación estricta de las 5 categorías aplica solo a `banco/retos.json`.
 
 ## Agent skills

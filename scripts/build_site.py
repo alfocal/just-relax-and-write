@@ -10,22 +10,18 @@ import re
 import subprocess
 import sys
 import unicodedata
-import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 import messages
+from feed import render_feed
 from frontmatter import FrontmatterError, key_lines, normalize_key, parse_frontmatter
 from markdown_lite import plain_text, render_body, render_note, word_count
+from share_pages import write_share_pages
 
 SITE_URL = "https://alfocal.github.io/just-relax-and-write/"
 REPO_URL = "https://github.com/alfocal/just-relax-and-write"
-SITE_TITLE = "Just Relax and Write"
-SITE_SUBTITLE = "Microrrelatos semanales entre amigos"
-FEED_ID = "tag:alfocal.github.io,2026:just-relax-and-write:feed"
-ATOM_NS = "http://www.w3.org/2005/Atom"
-XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 
 
 YEAR_DIR = re.compile(r"^\d{4}$")
@@ -282,7 +278,7 @@ class _CatalogBuilder:
 
     def misplaced(self, path: Path) -> None:
         """Todo lo que cuelga de `retos/` fuera de `retos/<YYYY>/w<WW>/`."""
-        for file in (_visible_files(path) if path.is_dir() else [path]) or [path]:
+        for file in _visible_files(path) if path.is_dir() else [path]:
             self.error(file, "semana-mal-ubicada", ruta=self.rel(file))
 
     def challenge(self, year: int, number: int, reto: Path) -> tuple[dict, date, date] | None:
@@ -314,8 +310,6 @@ class _CatalogBuilder:
         challenge = self.challenge(year, number, reto)
         if challenge is None:
             files = [f for p in entries for f in (_visible_files(p) if p.is_dir() else [p])]
-            if not reto.is_file() and not files:
-                self.error(reto, "reto-ausente")
             for file in files:
                 self.error(file, "semana-sin-reto", semana=week_id)
             return None
@@ -352,19 +346,17 @@ class _CatalogBuilder:
         files = [p for p in entries if p.is_file()]
         md_files = [p for p in files if _is_markdown(p)]
         if author_dir.name.casefold() == PLACEHOLDER_AUTHOR:
-            for path in md_files or files or [author_dir]:
+            for path in md_files or files:
                 self.error(path, "carpeta-tu-usuario")
             return []
         for sub in (p for p in entries if p.is_dir()):
-            for path in _visible_files(sub) or [sub]:
+            for path in _visible_files(sub):
                 self.error(path, "autor-subcarpeta", archivo=self.rel(path))
         for path in files:
             if not md_files:
                 self.error(path, "autor-sin-md", autor=author_dir.name)
             elif not _is_markdown(path):
                 self.warning(path, "archivo-extra", archivo=path.name)
-        if not files and not any(p.is_dir() for p in entries):
-            self.error(author_dir, "autor-sin-md", autor=author_dir.name)
 
         by_slug: dict[str, list[Path]] = {}
         for path in md_files:
@@ -417,32 +409,12 @@ class _CatalogBuilder:
         }
 
 
+def _reto_path(root: Path, week: dict) -> Path:
+    return root / "retos" / week["id"] / "reto.md"
+
+
 def _format_utc(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def _render_atom_feed(updated: str) -> str:
-    ET.register_namespace("", ATOM_NS)
-    feed = ET.Element(f"{{{ATOM_NS}}}feed", {XML_LANG: "es"})
-
-    def add(tag: str, text: str | None = None, attrib: dict[str, str] | None = None) -> ET.Element:
-        el = ET.SubElement(feed, f"{{{ATOM_NS}}}{tag}", attrib or {})
-        if text is not None:
-            el.text = text
-        return el
-
-    add("id", FEED_ID)
-    add("title", SITE_TITLE)
-    add("subtitle", SITE_SUBTITLE)
-    add("link", attrib={"href": SITE_URL, "rel": "alternate", "type": "text/html"})
-    add("link", attrib={"href": f"{SITE_URL}feed.xml", "rel": "self", "type": "application/atom+xml"})
-    add("updated", updated)
-    author = add("author")
-    ET.SubElement(author, f"{{{ATOM_NS}}}name").text = SITE_TITLE
-    add("rights", "CC BY-NC-ND 4.0")
-
-    ET.indent(feed, space="  ")
-    return '<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(feed, encoding="unicode") + "\n"
 
 
 def build_site(
@@ -471,9 +443,10 @@ def build_site(
         encoding="utf-8",
     )
     (docs_dir / "feed.xml").write_text(
-        _render_atom_feed(generated_at),
+        render_feed(weeks, now=now, arrival=lambda week: git_arrival(root, _reto_path(root, week))),
         encoding="utf-8",
     )
+    write_share_pages(weeks, docs_dir)
 
     builder.result.weeks = weeks
     return builder.result

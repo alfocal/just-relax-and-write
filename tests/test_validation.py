@@ -95,16 +95,22 @@ class SubmissionValidationTest(unittest.TestCase):
         )
         self.assertEqual(slugs, ["ana/bien"])
 
-    def test_challenge_with_invalid_dates_or_empty_week_blocks(self) -> None:
+    def test_challenge_with_invalid_dates_blocks(self) -> None:
         write(self.repo / "retos" / "2026" / "w51" / "reto.md", RETO.replace("2026-12-13", "13/12/2026"))
-        (self.repo / "retos" / "2026" / "w52").mkdir(parents=True)
 
         result, _ = self.build()
 
-        self.assertEqual(
-            self.errors(result),
-            [("retos/2026/w52/reto.md", "reto-ausente"), ("retos/2026/w51/reto.md", "reto-fechas")],
-        )
+        self.assertEqual(self.errors(result), [("retos/2026/w51/reto.md", "reto-fechas")])
+
+    def test_empty_folders_are_ignored_because_git_does_not_track_them(self) -> None:
+        for folder in ("2026/w52", "2026/w50/ana", "2026/w50/luis/borradores", "2026/semana-1", "w9"):
+            (self.repo / "retos" / folder).mkdir(parents=True)
+        write(self.week / "luis" / "bien.md", "Texto.\n")
+
+        result, slugs = self.build()
+
+        self.assertEqual((result.errors, result.warnings), ([], []))
+        self.assertEqual(slugs, ["luis/bien"])
 
     def test_files_with_the_same_slug_in_one_author_folder_block(self) -> None:
         write(self.week / "ana" / "El faro.md", "Uno.\n")
