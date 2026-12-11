@@ -25,10 +25,9 @@ GUIDE = "https://github.com/alfocal/just-relax-and-write/blob/main/retos/README.
 
 
 def issue(path: str, code: str, line: int | None = None, **params):
-    import build_site
     import messages
 
-    return build_site.Issue(path, code, messages.texto(code, **params), line)
+    return messages.Issue(path, code, messages.texto(code, **params), line)
 
 
 class AnnotationTest(unittest.TestCase):
@@ -48,10 +47,9 @@ class AnnotationTest(unittest.TestCase):
         self.assertNotIn("\n", text)
 
     def test_annotation_escapes_workflow_command_characters(self) -> None:
-        import build_site
         import messages
 
-        odd = build_site.Issue("retos/a,b:c.md", "archivo-extra", "50%\nlisto", None)
+        odd = messages.Issue("retos/a,b:c.md", "archivo-extra", "50%\nlisto", None)
 
         text = messages.anotacion(odd, "warning")
 

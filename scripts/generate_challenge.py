@@ -14,15 +14,8 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-from build_site import (
-    BANK_PATH,
-    CATEGORIES,
-    PLACEHOLDER_AUTHOR,
-    WEEK_DIR,
-    YEAR_DIR,
-    load_bank,
-    normalize_text,
-)
+from bank import BANK_PATH, CATEGORIES, load_bank, normalize_text
+from build_site import PLACEHOLDER_AUTHOR, WEEK_DIR, YEAR_DIR
 from frontmatter import FrontmatterError, parse_frontmatter
 from site_info import MADRID, REPO_URL, SITE_URL, challenge_title, date_range, week_label
 

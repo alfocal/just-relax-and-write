@@ -25,6 +25,16 @@ BANCO_ESTRUCTURA = GUIA_BANCO + "#estructura-de-bancoretosjson"
 BANCO_CATEGORIAS = GUIA_BANCO + "#las-5-categorías-canónicas-de-restricción"
 
 
+@dataclass
+class Issue:
+    """Problema de validación localizado en un archivo del repositorio."""
+
+    path: str
+    code: str
+    message: str
+    line: int | None = None
+
+
 @dataclass(frozen=True)
 class Entrada:
     titulo: str
@@ -194,7 +204,7 @@ def enlace(code: str) -> str:
     return CATALOGO[code].seccion
 
 
-# Formatos de salida. `issue` es un `build_site.Issue` (path, code, message, line).
+# Formatos de salida de un `Issue`.
 
 def _escape_data(text: str) -> str:
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
