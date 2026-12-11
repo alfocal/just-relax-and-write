@@ -323,6 +323,10 @@ h1.sem {
   hyphens: auto;
 }
 
+.c-portada .tema-autor {
+  font-size: clamp(2.5rem, 10vw, 4.5rem);
+}
+
 .c-portada .restr {
   font: 1.2rem/1.5 "Literata", Charter, "Iowan Old Style", Georgia, serif;
   max-width: 26rem;

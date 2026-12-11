@@ -17,22 +17,46 @@
     noche: { label: "Noche", themeColor: "#1d2026" },
   };
 
+  // Claves de localStorage (index.html lee la de Apariencia antes de pintar)
+  var STORAGE = {
+    appearance: "relax-and-write:apariencia",
+    user: "relax-and-write:usuario",
+    participationSeen: "relax-and-write:participacion-vista",
+  };
+
+  function readStorage(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      if (value === null || value === "") window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, value);
+    } catch (e) {
+      // Sin localStorage (modo privado estricto): la elección dura solo esta visita.
+    }
+  }
+
   var colorSchemeQuery = window.matchMedia
     ? window.matchMedia("(prefers-color-scheme: dark)")
     : null;
-  var manualAppearance = false;
-  var currentAppearance =
-    document.documentElement.dataset.appearance &&
-    APPEARANCES[document.documentElement.dataset.appearance]
-      ? document.documentElement.dataset.appearance
-      : colorSchemeQuery && colorSchemeQuery.matches
-        ? "noche"
-        : "papel";
+  var savedAppearance = readStorage(STORAGE.appearance);
+  var manualAppearance = !!APPEARANCES[savedAppearance];
+  var currentAppearance = manualAppearance
+    ? savedAppearance
+    : colorSchemeQuery && colorSchemeQuery.matches
+      ? "noche"
+      : "papel";
 
   var state = {
     catalog: null, // docs/data.json una vez cargado
     repoUrl: REPO_URL,
     book: null, // Cuadernillo visible: { hashes: [], index: n }
+    authors: null, // Autores agrupados, calculados una vez por catálogo
     menuOpen: false,
     revealed: {}, // Avisos de contenido ya abiertos en esta visita
     rendered: false,
@@ -90,6 +114,14 @@
 
   function storyKey(week, story) {
     return week.id + "/" + story.author + "/" + story.slug;
+  }
+
+  function authorHash(author) {
+    return "#/autor/" + encodeURIComponent(author.name);
+  }
+
+  function authorStoryHash(author, entry) {
+    return authorHash(author) + "/" + entry.week.id + "/" + encodeURIComponent(entry.story.slug);
   }
 
   function participationUrl(week) {
@@ -150,6 +182,41 @@
     })[0];
   }
 
+  // Autores agrupados sin distinguir mayúsculas, con la grafía de su llegada más reciente.
+  function authors() {
+    if (state.authors && state.authors.catalog === state.catalog) return state.authors.list;
+    var groups = {};
+    weeks().forEach(function (week) {
+      week.stories.forEach(function (story) {
+        var key = story.author.toLowerCase();
+        if (!groups[key]) groups[key] = { key: key, entries: [] };
+        groups[key].entries.push({ week: week, story: story });
+      });
+    });
+    var list = Object.keys(groups).map(function (key) {
+      var author = groups[key];
+      author.entries.sort(function (a, b) {
+        if (a.story.arrivedAt !== b.story.arrivedAt) return a.story.arrivedAt < b.story.arrivedAt ? 1 : -1;
+        if (a.week.id !== b.week.id) return a.week.id < b.week.id ? 1 : -1;
+        return a.story.filename < b.story.filename ? -1 : a.story.filename > b.story.filename ? 1 : 0;
+      });
+      author.name = author.entries[0].story.author;
+      return author;
+    });
+    list.sort(function (a, b) {
+      return a.name.localeCompare(b.name, "es", { sensitivity: "base" });
+    });
+    state.authors = { catalog: state.catalog, list: list };
+    return list;
+  }
+
+  function findAuthor(name) {
+    var key = String(name).toLowerCase();
+    return authors().filter(function (a) {
+      return a.key === key;
+    })[0];
+  }
+
   function decode(part) {
     try {
       return decodeURIComponent(part);
@@ -159,6 +226,7 @@
   }
 
   // #/  ·  #/<YYYY>/w<WW>  ·  #/<YYYY>/w<WW>/fin  ·  #/<YYYY>/w<WW>/<autor>/<slug>
+  // #/autor/<autor>  ·  #/autor/<autor>/<YYYY>/w<WW>/<slug>
   function currentRoute() {
     var parts = location.hash
       .replace(/^#\/?/, "")
@@ -166,6 +234,17 @@
       .filter(Boolean)
       .map(decode);
     var latest = weeks()[0];
+    if (parts[0] === "autor" && parts.length >= 2) {
+      var author = findAuthor(parts[1]);
+      if (author) {
+        var entry = parts.length === 5
+          ? author.entries.filter(function (e) {
+            return e.week.id === parts[2] + "/" + parts[3] && e.story.slug === parts[4];
+          })[0]
+          : null;
+        return entry ? { author: author, entry: entry } : { author: author };
+      }
+    }
     if (parts.length >= 2 && /^\d{4}$/.test(parts[0]) && /^w\d{2}$/.test(parts[1])) {
       var week = findWeek(parts[0] + "/" + parts[1]);
       if (week) {
@@ -192,6 +271,15 @@
     var index = 0;
     if (route.story) index = week.stories.indexOf(route.story) + 1;
     else if (route.end) index = hashes.length - 1;
+    return { hashes: hashes, index: index };
+  }
+
+  function authorBook(route) {
+    var author = route.author;
+    var hashes = [authorHash(author)].concat(author.entries.map(function (e) {
+      return authorStoryHash(author, e);
+    }));
+    var index = route.entry ? author.entries.indexOf(route.entry) + 1 : 0;
     return { hashes: hashes, index: index };
   }
 
@@ -276,11 +364,31 @@
       heading +
       body +
       '<footer class="by sans">' +
-      "<span>de @" + escapeHtml(story.author) + " · " + renderWords(story) + "</span>" +
+      '<span>de <a href="#/autor/' + encodeURIComponent(story.author) + '">@' +
+      escapeHtml(story.author) + "</a> · " + renderWords(story) + "</span>" +
       '<span><a href="' + weekHash(week) + '">Semana ' + week.week + " · " +
       escapeHtml(week.challenge.theme) + "</a></span>" +
       "</footer>" +
       "</article>" +
+      "</main>"
+    );
+  }
+
+  function renderAuthorCover(author) {
+    var n = author.entries.length;
+    var weekIds = {};
+    author.entries.forEach(function (e) {
+      weekIds[e.week.id] = true;
+    });
+    return (
+      '<main class="c-page c-portada" tabindex="-1">' +
+      '<div class="c-in">' +
+      '<p class="sem">Autor</p>' +
+      '<h1 class="tema tema-autor">@' + escapeHtml(author.name) + "</h1>" +
+      '<p class="restr">' + plural(n, "microrrelato", "microrrelatos") + " en " +
+      plural(Object.keys(weekIds).length, "semana", "semanas") + "</p>" +
+      '<a class="empezar sans" href="' + authorStoryHash(author, author.entries[0]) + '">Leer →</a>' +
+      "</div>" +
       "</main>"
     );
   }
@@ -362,11 +470,23 @@
           .join("") +
         "</ul>"
       : "";
+    var authorList = authors().length
+      ? '<h2 class="c-sheet-h">Autores</h2><ul class="c-sheet-list" data-author-list>' +
+        authors()
+          .map(function (a) {
+            return '<li><a href="' + authorHash(a) + '" data-close-menu>' +
+              "<span>@" + escapeHtml(a.name) + "</span>" +
+              '<span class="muted">' + a.entries.length + "</span></a></li>";
+          })
+          .join("") +
+        "</ul>"
+      : "";
     return (
       '<div class="c-sheet sans" role="dialog" aria-modal="true" aria-label="Menú">' +
       '<div class="c-sheet-in">' +
       '<div class="c-sheet-top"><button type="button" class="c-cerrar" data-menu aria-label="Cerrar el menú">×</button></div>' +
       weekList +
+      authorList +
       '<h2 class="c-sheet-h">Apariencia</h2>' +
       renderAppearanceControl() +
       "</div>" +
@@ -394,6 +514,11 @@
 
   function pageTitle(route) {
     if (!route) return SITE_TITLE;
+    if (route.author) {
+      var who = "@" + route.author.name;
+      if (route.entry) return (route.entry.story.title || "Microrrelato de " + who) + " — " + who + " — " + SITE_TITLE;
+      return who + " — " + SITE_TITLE;
+    }
     var week = route.week;
     var base = "Semana " + week.week + " · " + week.challenge.theme;
     if (route.story) {
@@ -413,8 +538,12 @@
       state.book = null;
       page = renderEmptyState();
     } else {
-      state.book = weekBook(route);
-      if (route.story) page = renderStory(route.week, route.story);
+      state.book = route.author ? authorBook(route) : weekBook(route);
+      if (route.author) {
+        page = route.entry
+          ? renderStory(route.entry.week, route.entry.story)
+          : renderAuthorCover(route.author);
+      } else if (route.story) page = renderStory(route.week, route.story);
       else if (route.end) page = renderEnd(route.week);
       else page = renderCover(route.week);
     }
@@ -454,6 +583,7 @@
       if (target.dataset.appearanceOption) {
         manualAppearance = true;
         applyAppearance(target.dataset.appearanceOption);
+        writeStorage(STORAGE.appearance, currentAppearance);
       } else if ("menu" in target.dataset) {
         setMenu(!state.menuOpen);
       } else if (target.dataset.reveal) {
