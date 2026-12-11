@@ -149,6 +149,9 @@ jobs:
           SHA: ${{ needs.publish.outputs.sha }}
         run: |
           if gh release view "$ETIQUETA" > /dev/null 2>&1; then
+            # Con forzar=true el Reto se ha rehecho en un commit nuevo: la etiqueta pasa a
+            # apuntar a él antes de actualizar la Release (si ya apuntaba, no cambia nada).
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$ETIQUETA" -f sha="$SHA" -F force=true > /dev/null
             gh release edit "$ETIQUETA" --title "$TITULO" --notes "$NOTAS"
           else
             gh release create "$ETIQUETA" --target "$SHA" --title "$TITULO" --notes "$NOTAS"
@@ -169,7 +172,8 @@ jobs:
           FORMULARIO: ${{ github.server_url }}/${{ github.repository }}/issues/new?template=proponer-reto.yml
         run: |
           titulo="Reserva baja en el Banco de retos"
-          abiertos=$(gh issue list --state open --label banco --search "in:title \"$titulo\"" \
+          # Se busca por el título fijo, tenga o no la etiqueta `banco` (alguien pudo quitársela).
+          abiertos=$(gh issue list --state open --search "in:title \"$titulo\"" \
             --json title --jq "[.[] | select(.title == \"$titulo\")] | length")
           if [ "$abiertos" != "0" ]; then
             echo "Ya hay un aviso abierto: no se duplica."
