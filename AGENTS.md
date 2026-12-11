@@ -56,6 +56,7 @@ Para validar cambios antes de abrir una PR, ejecuta `python3 -m unittest discove
 ## Supuestos de los scripts
 
 - `scripts/frontmatter.py` parsea frontmatter YAML ligero sin PyYAML (incluyendo `nota: |`), tolera mayúsculas/tildes en las claves y trata valores vacíos como ausentes.
+- `scripts/site_info.py` es la única fuente de las URL públicas (`SITE_URL`, `REPO_URL`), la zona `Europe/Madrid`, el formato UTC de las fechas, el rango de fechas en español y el nombre de cada semana («Semana N (AAAA)»), que comparten la web, el feed, `docs/r/` y el sorteo.
 - `scripts/markdown_lite.py` es la única implementación que produce `bodyHtml`, `authorNoteHtml`, `plainText` y `wordCount`; escapa todo HTML crudo, convierte saltos simples en `<br>` dentro del cuerpo y no renderiza imágenes.
 - `scripts/messages.py` centraliza los textos de validación en tuteo compartidos por `build_site.py` y `preview.py`: cada código de problema tiene título, qué pasa, cómo arreglarlo y enlace a su sección de `retos/README.md` o `banco/README.md`. Dentro de GitHub Actions (`GITHUB_ACTIONS=true`) `build_site.py` emite `::error::`/`::warning::`; fuera, texto legible. El Job Summary solo se escribe con `--changed-files`.
 - `build_site.load_bank(root)` valida `banco/retos.json` (si no existe, no hay error) y devuelve `(banco, problemas)`.

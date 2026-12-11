@@ -13,26 +13,19 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
 from build_site import (
     BANK_PATH,
     CATEGORIES,
     PLACEHOLDER_AUTHOR,
-    REPO_URL,
-    SITE_URL,
     WEEK_DIR,
     YEAR_DIR,
     load_bank,
     normalize_text,
 )
 from frontmatter import FrontmatterError, parse_frontmatter
+from site_info import MADRID, REPO_URL, SITE_URL, challenge_title, date_range, week_label
 
-MADRID = ZoneInfo("Europe/Madrid")
-MONTHS = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
-)
 # La misma plantilla que PARTICIPATION_TEMPLATE en docs/app.js (lo comprueban las pruebas).
 PARTICIPATION_TEMPLATE = (
     "---\ntitulo:\naviso:\nnota:\n---\n\nEscribe aquí tu microrrelato (hasta 250 palabras).\n"
@@ -181,21 +174,6 @@ def _frontmatter_value(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def _spanish_range(start: date, end: date) -> str:
-    """«Del 7 al 13 de diciembre de 2026», con mes y año solo donde cambian."""
-    def day(d: date, month: bool, year: bool) -> str:
-        text = str(d.day)
-        if month:
-            text += f" de {MONTHS[d.month - 1]}"
-        if year:
-            text += f" de {d.year}"
-        return text
-
-    same_year = start.year == end.year
-    same_month = same_year and start.month == end.month
-    return f"Del {day(start, not same_month, not same_year)} al {day(end, True, True)}"
-
-
 def participation_link(year: int, week: int) -> str:
     """Editor de GitHub con la carpeta de la semana y la plantilla de la web ya puestas."""
     query = "filename=" + quote(f"{PLACEHOLDER_AUTHOR}/mi-microrrelato.md", safe="/")
@@ -221,9 +199,9 @@ def render_challenge(year: int, week: int, challenge: dict) -> str:
             f"restriccion: {_frontmatter_value(restriccion)}",
             "---",
             "",
-            f"# Semana {week} ({year}): {tema}",
+            f"# {challenge_title(year, week, tema)}",
             "",
-            f"{_spanish_range(start, end)}.",
+            f"{date_range(start, end, prose=True)}.",
             "",
             f"- **Tema**: {tema}",
             f"- **Restricción** ({categoria}): {restriccion}",
@@ -342,7 +320,7 @@ def _github_outputs(generation: Generation, root: Path) -> dict[str, str]:
         "semana": generation.week_id,
         "etiqueta": f"{generation.year}-w{generation.week:02d}",
         "ruta": generation.path.relative_to(root).as_posix(),
-        "titulo_release": f"Semana {generation.week} ({generation.year}) — {generation.challenge['tema']}",
+        "titulo_release": f"{week_label(generation.year, generation.week)} — {generation.challenge['tema']}",
         "notas_release": release_notes(generation),
         "reserva_baja": "true" if generation.low_reserve else "false",
         "reserva_detalle": "\n".join(f"- {note}" for note in generation.low_reserve),

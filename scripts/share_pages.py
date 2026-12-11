@@ -14,38 +14,22 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-SITE_URL = "https://alfocal.github.io/just-relax-and-write/"
+from site_info import SITE_TITLE, SITE_URL, challenge_title, date_range
+
 TITLE_WORDS = 6
 EXCERPT_CHARS = 160
 ELLIPSIS = "…"
-SITE_TITLE = "Just Relax and Write"
 OG_IMAGE = SITE_URL + "og-image.png"
-MONTHS = (
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
-)
-
-
-def date_range(start_iso: str, end_iso: str) -> str:
-    """Rango de fechas en español, igual que la portada del Cuadernillo."""
-    a, b = date.fromisoformat(start_iso), date.fromisoformat(end_iso)
-    if a.year != b.year:
-        return f"{a.day} de {MONTHS[a.month - 1]} de {a.year} – {b.day} de {MONTHS[b.month - 1]} de {b.year}"
-    if a.month != b.month:
-        return f"{a.day} de {MONTHS[a.month - 1]} – {b.day} de {MONTHS[b.month - 1]} de {b.year}"
-    return f"{a.day}–{b.day} de {MONTHS[b.month - 1]} de {b.year}"
 
 
 def week_title(week: dict) -> str:
-    return f"Semana {week['week']} ({week['year']}): {week['challenge']['theme']}"
+    return challenge_title(week["year"], week["week"], week["challenge"]["theme"])
 
 
 def week_description(week: dict) -> str:
     challenge = week["challenge"]
-    return (
-        f"{challenge['category']}: {challenge['restriction']} · "
-        f"{date_range(week['startDate'], week['endDate'])}"
-    )
+    dates = date_range(date.fromisoformat(week["startDate"]), date.fromisoformat(week["endDate"]))
+    return f"{challenge['category']}: {challenge['restriction']} · {dates}"
 
 
 def _with_ellipsis(text: str) -> str:

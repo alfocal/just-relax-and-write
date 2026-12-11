@@ -21,8 +21,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import TextIO
 
-import messages
-from build_site import BuildResult, build_site
+from build_site import BuildResult, build_site, print_issues
 
 DEFAULT_PORT = 8000
 PORT_TRIES = 20
@@ -31,11 +30,7 @@ PORT_TRIES = 20
 def build_and_report(root: Path, out: TextIO) -> BuildResult:
     """Construye la web e imprime sus problemas en tuteo."""
     result = build_site(root)
-    for issue in result.errors:
-        print(messages.linea(issue, "error"), file=out)
-    for issue in result.warnings:
-        print(messages.linea(issue, "warning"), file=out)
-    print(messages.recuento(len(result.errors), len(result.warnings)), file=out)
+    print_issues(result, out)
     return result
 
 
@@ -58,7 +53,7 @@ def _handler(root: Path, out: TextIO):
                     current = [(i.path, i.code, i.line, i.message) for i in result.errors + result.warnings]
                     if last and current != last[0]:
                         print("\nCambios detectados:", file=out)
-                        build_and_report(root, out)
+                        print_issues(result, out)
                     last[:] = [current]
             super().do_GET()
 

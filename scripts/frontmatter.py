@@ -25,7 +25,8 @@ class FrontmatterError(ValueError):
 
 
 def normalize_key(key: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", key.strip().lower())
+    """Sin tildes ni mayúsculas: así se comparan claves, títulos y textos del Banco de retos."""
+    decomposed = unicodedata.normalize("NFKD", key.strip().casefold())
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
 
 

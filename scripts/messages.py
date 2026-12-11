@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-REPO_BLOB = "https://github.com/alfocal/just-relax-and-write/blob/main/"
+from site_info import REPO_URL
+
+REPO_BLOB = REPO_URL + "/blob/main/"
 GUIA_RETOS = REPO_BLOB + "retos/README.md"
 GUIA_BANCO = REPO_BLOB + "banco/README.md"
 

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
-from datetime import date, datetime, time, timezone
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, time
 
-from share_pages import SITE_TITLE, SITE_URL, public_url, week_description, week_title
+from share_pages import public_url, week_description, week_title
+from site_info import MADRID, SITE_TITLE, SITE_URL, format_utc
 
 SITE_SUBTITLE = "Microrrelatos semanales entre amigos"
 TAG_PREFIX = "tag:alfocal.github.io,2026:just-relax-and-write:"
@@ -15,12 +15,7 @@ FEED_ID = TAG_PREFIX + "feed"
 FEED_LIMIT = 52
 ATOM_NS = "http://www.w3.org/2005/Atom"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
-MADRID = ZoneInfo("Europe/Madrid")
 PUBLISH_TIME = time(7, 17)
-
-
-def format_utc(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def challenge_published(week: dict, arrival: datetime | None) -> datetime:

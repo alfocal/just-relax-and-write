@@ -13,15 +13,14 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import TextIO
 
 import messages
 from feed import render_feed
 from frontmatter import FrontmatterError, key_lines, normalize_key, parse_frontmatter
 from markdown_lite import plain_text, render_body, render_note, word_count
 from share_pages import write_share_pages
-
-SITE_URL = "https://alfocal.github.io/just-relax-and-write/"
-REPO_URL = "https://github.com/alfocal/just-relax-and-write"
+from site_info import REPO_URL, SITE_URL, format_utc
 
 
 YEAR_DIR = re.compile(r"^\d{4}$")
@@ -63,9 +62,7 @@ def _bank_issue(code: str, line: int | None = None, **params: object) -> Issue:
 
 def normalize_text(text: str) -> str:
     """Forma de comparar textos del Banco: sin tildes, mayúsculas ni espacios de más."""
-    decomposed = unicodedata.normalize("NFKD", text)
-    bare = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
-    return " ".join(bare.casefold().split())
+    return " ".join(normalize_key(text).split())
 
 
 def load_bank(root: Path) -> tuple[dict | None, list[Issue]]:
@@ -404,17 +401,13 @@ class _CatalogBuilder:
             "bodyHtml": render_body(body),
             "plainText": plain_text(body),
             "wordCount": words,
-            "arrivedAt": _format_utc(git_arrival(self.root, path) or self.now),
+            "arrivedAt": format_utc(git_arrival(self.root, path) or self.now),
             "sharePath": f"r/{week_id}/{author}/{slug}/",
         }
 
 
 def _reto_path(root: Path, week: dict) -> Path:
     return root / "retos" / week["id"] / "reto.md"
-
-
-def _format_utc(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def build_site(
@@ -425,7 +418,7 @@ def build_site(
 ) -> BuildResult:
     """Construye el catálogo estático y el feed Atom de la web en `docs/`."""
     now = now or datetime.now(timezone.utc)
-    generated_at = _format_utc(now)
+    generated_at = format_utc(now)
     builder = _CatalogBuilder(root, now)
     weeks = builder.weeks()
     builder.result.errors.extend(load_bank(root)[1])
@@ -458,6 +451,15 @@ def read_changed_files(source: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
+def print_issues(result: BuildResult, out: TextIO) -> None:
+    """Problemas en texto legible y su recuento, igual en la CLI local y en preview.py."""
+    for issue in result.errors:
+        print(messages.linea(issue, "error"), file=out)
+    for issue in result.warnings:
+        print(messages.linea(issue, "warning"), file=out)
+    print(messages.recuento(len(result.errors), len(result.warnings)), file=out)
+
+
 def report(result: BuildResult, changed_files: list[str] | None = None) -> None:
     """Cuenta los problemas: anotaciones en GitHub Actions y texto legible en local.
 
@@ -469,12 +471,7 @@ def report(result: BuildResult, changed_files: list[str] | None = None) -> None:
         for issue in result.warnings:
             print(messages.anotacion(issue, "warning"))
     else:
-        for issue in result.errors:
-            print(messages.linea(issue, "error"), file=sys.stderr)
-        for issue in result.warnings:
-            print(messages.linea(issue, "warning"), file=sys.stderr)
-        if result.errors or result.warnings:
-            print(messages.recuento(len(result.errors), len(result.warnings)), file=sys.stderr)
+        print_issues(result, sys.stderr)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary and changed_files is not None:
         with open(summary, "a", encoding="utf-8") as handle:
