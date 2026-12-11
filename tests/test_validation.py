@@ -257,5 +257,103 @@ class SubmissionValidationTest(unittest.TestCase):
         self.assertEqual(slugs, ["ana/el-faro"])
 
 
+VALID_BANK = {
+    "temas": ["Brújula", "Ventana"],
+    "restricciones": {
+        "Tono o género": ["En tono de humor seco"],
+        "Elemento obligatorio": ["Debe aparecer una llave oxidada"],
+        "Inicio o cierre": ["Termina con una pregunta"],
+        "Voz / punto de vista": ["En segunda persona"],
+        "Regla formal ligera": [],
+    },
+}
+
+
+class BankValidationTest(unittest.TestCase):
+    BANK = "banco/retos.json"
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / "docs").mkdir()
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def validate(self, content: str | bytes | dict | list) -> list[tuple[str, str, int | None]]:
+        import build_site
+
+        if not isinstance(content, (str, bytes)):
+            content = json.dumps(content, ensure_ascii=False, indent=2)
+        write(self.repo / self.BANK, content)
+        result = build_site.build_site(self.repo, strict=True)
+        return [(e.path, e.code, e.line) for e in result.errors]
+
+    def test_missing_bank_is_not_an_error(self) -> None:
+        import build_site
+
+        self.assertEqual(build_site.build_site(self.repo, strict=True).errors, [])
+
+    def test_well_formed_bank_passes(self) -> None:
+        self.assertEqual(self.validate(VALID_BANK), [])
+
+    def test_invalid_json_or_utf8_blocks(self) -> None:
+        self.assertEqual(
+            self.validate('{\n  "temas": ["Brújula",]\n}'),
+            [(self.BANK, "banco-ilegible", 2)],
+        )
+        self.assertEqual(
+            self.validate('{"temas": ["Brújula"]}'.encode("latin-1")),
+            [(self.BANK, "banco-ilegible", None)],
+        )
+
+    def test_wrong_shape_blocks(self) -> None:
+        cases = [
+            ["Brújula"],
+            {**VALID_BANK, "temas": "Brújula"},
+            {**VALID_BANK, "temas": ["Brújula", 7]},
+            {**VALID_BANK, "restricciones": ["En segunda persona"]},
+            {**VALID_BANK, "restricciones": {**VALID_BANK["restricciones"], "Inicio o cierre": "Termina"}},
+            {"temas": ["Brújula"]},
+            {**VALID_BANK, "Temas": []},
+        ]
+        for bank in cases:
+            with self.subTest(bank=bank):
+                self.assertEqual([c for _, c, _ in self.validate(bank)], ["banco-estructura"])
+
+    def test_categories_must_be_exactly_the_five_canonical_ones(self) -> None:
+        restricciones = dict(VALID_BANK["restricciones"])
+        del restricciones["Regla formal ligera"]
+        restricciones["Tono o genero"] = ["Como una carta"]
+
+        self.assertEqual(
+            [c for _, c, _ in self.validate({**VALID_BANK, "restricciones": restricciones})],
+            ["banco-categoria-desconocida", "banco-categoria-ausente"],
+        )
+
+    def test_empty_texts_block_with_their_line(self) -> None:
+        bank = {**VALID_BANK, "temas": ["Brújula", "  "]}
+        bank["restricciones"] = {**VALID_BANK["restricciones"], "Regla formal ligera": [""]}
+
+        errors = self.validate(bank)
+
+        self.assertEqual(
+            errors,
+            [(self.BANK, "banco-texto-vacio", 4), (self.BANK, "banco-texto-vacio", 20)],
+        )
+
+    def test_normalized_duplicates_block(self) -> None:
+        bank = {**VALID_BANK, "temas": ["Brújula", "Ventana", "  brujula "]}
+        bank["restricciones"] = {
+            **VALID_BANK["restricciones"],
+            "Regla formal ligera": ["En  SEGUNDA persona"],
+        }
+
+        errors = self.validate(bank)
+
+        self.assertEqual([c for _, c, _ in errors], ["banco-duplicado", "banco-duplicado"])
+        self.assertEqual(errors[0][2], 5)
+
+
 if __name__ == "__main__":
     unittest.main()
