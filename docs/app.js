@@ -83,6 +83,15 @@
     });
   }
 
+  // Titular de portada: style.css ajusta el tamaño a su palabra más larga (--letras)
+  // para que no se parta, ni en escritorio ni en el móvil.
+  function titular(className, text) {
+    var letras = String(text).split(/\s+/).reduce(function (max, word) {
+      return Math.max(max, Array.from(word).length);
+    }, 1);
+    return '<h1 class="' + className + '" style="--letras: ' + letras + '">' + escapeHtml(text) + "</h1>";
+  }
+
   function plural(n, singular, pluralForm) {
     return n + " " + (n === 1 ? singular : pluralForm);
   }
@@ -465,7 +474,7 @@
       '<main class="c-page c-portada" tabindex="-1">' +
       '<div class="c-in">' +
       '<p class="sem">Semana ' + week.week + " · " + dateRange(week) + "</p>" +
-      '<h1 class="titular">' + escapeHtml(challenge.theme) + "</h1>" +
+      titular("titular", challenge.theme) +
       '<p class="restr"><span class="chip">' + escapeHtml(challenge.category) +
       "</span><br>" + escapeHtml(challenge.restriction) + "</p>" +
       (n
@@ -538,7 +547,7 @@
       '<main class="c-page c-portada" tabindex="-1">' +
       '<div class="c-in">' +
       '<p class="sem">Autor</p>' +
-      '<h1 class="titular titular-autor">@' + escapeHtml(author.name) + "</h1>" +
+      titular("titular titular-autor", "@" + author.name) +
       '<p class="restr">' + plural(n, "microrrelato", "microrrelatos") + " en " +
       plural(Object.keys(weekIds).length, "semana", "semanas") + "</p>" +
       '<a class="empezar sans" href="' + authorStoryHash(author, author.entries[0]) + '">Leer →</a>' +

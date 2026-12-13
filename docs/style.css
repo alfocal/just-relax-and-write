@@ -292,6 +292,11 @@ button {
   text-align: center;
 }
 
+/* La columna de la portada es contenedor: el titular se mide con su ancho real (cqi) */
+.c-portada .c-in {
+  container-type: inline-size;
+}
+
 .c-emblem {
   width: 3.75rem;
   height: 3.75rem;
@@ -312,6 +317,9 @@ h1.sem {
 
 .c-portada .titular {
   font: italic 300 clamp(3.2rem, 14vw, 6.5rem)/1 "Literata", Charter, "Iowan Old Style", Georgia, serif;
+  /* --letras (de app.js) es la palabra más larga: cada letra de Literata cursiva 300
+     ocupa como mucho ~0,55em, así que la palabra cabe entera en la columna sin partirse */
+  font-size: clamp(2rem, min(14vw, 100cqi / (var(--letras, 8) * 0.57)), 6.5rem);
   margin: 1.5rem 0;
   color: var(--accent);
   font-optical-sizing: auto;
@@ -321,6 +329,7 @@ h1.sem {
 
 .c-portada .titular-autor {
   font-size: clamp(2.5rem, 10vw, 4.5rem);
+  font-size: clamp(2rem, min(10vw, 100cqi / (var(--letras, 8) * 0.57)), 4.5rem);
 }
 
 .c-portada .restr {
