@@ -1,13 +1,8 @@
 name: Reto semanal
 
 on:
-  schedule:
-    # Cada lunes a las 07:17 en Madrid, con un respaldo a las 09:17 que no hace nada
-    # si el primero ya publicó el Reto (y repara la Release si faltaba).
-    - cron: "17 7 * * 1"
-      timezone: "Europe/Madrid"
-    - cron: "17 9 * * 1"
-      timezone: "Europe/Madrid"
+  # Sin `schedule`: GitHub lo retrasaba casi un día. Lo lanza el Mac del autor cada lunes
+  # a las 07:15 en Madrid y lo reintenta más tarde si aún falta la Release de la semana.
   workflow_dispatch:
     inputs:
       semana:
@@ -107,7 +102,7 @@ jobs:
       - name: ¿Hay que desplegar y publicar la Release?
         id: publicar
         # Se publica si el Reto es nuevo o si la Release de la semana aún no existe
-        # (por ejemplo, porque falló el despliegue de la ejecución de las 07:17).
+        # (por ejemplo, porque falló el despliegue de una ejecución anterior).
         env:
           GH_TOKEN: ${{ github.token }}
           CREADO: ${{ steps.reto.outputs.creado }}
