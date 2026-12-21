@@ -22,7 +22,7 @@ El despliegue copia `docs/*` y `.nojekyll` a `_site/` (no hace falta copiar `ret
 
 Cada Pull Request ejecuta `.github/workflows/validate-submissions.yml`, que pasa `unittest` y `scripts/build_site.py --strict`, emite anotaciones en los archivos y escribe un Job Summary centrado en los archivos de la PR.
 
-Cada lunes a las 07:17 (`Europe/Madrid`), con respaldo idempotente a las 09:17, `.github/workflows/weekly-challenge.yml` ejecuta `scripts/generate_challenge.py` para crear `retos/<año>/w<semana>/reto.md`, valida con `build_site.py --strict`, hace commit y push directo a `main` como `github-actions[bot]`, despliega GitHub Pages llamando a `deploy-pages.yml` vía `workflow_call` y publica la GitHub Release `YYYY-wWW`. También admite `workflow_dispatch` con parámetros opcionales.
+Cada lunes a las 07:15 (`Europe/Madrid`), el Mac del autor lanza con `workflow_dispatch` `.github/workflows/weekly-challenge.yml`, y lo reintenta a las 09:15, 10:30 y 13:30 si falta la Release de la semana. No tiene `schedule` porque GitHub lo retrasaba casi un día. El workflow ejecuta `scripts/generate_challenge.py` para crear `retos/<año>/w<semana>/reto.md`, valida con `build_site.py --strict`, hace commit y push directo a `main` como `github-actions[bot]`, despliega GitHub Pages llamando a `deploy-pages.yml` vía `workflow_call` y publica la GitHub Release `YYYY-wWW`. También admite `workflow_dispatch` con parámetros opcionales.
 
 ## Comandos
 
