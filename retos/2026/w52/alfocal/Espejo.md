@@ -2,7 +2,7 @@
 titulo: Espejo
 aviso:
 nota: |
-Voz coral  1ª persona plural
+  Voz coral  1ª persona plural
 ---
 
 ---¡Vuelve a nosotros! Somos uno, no puedes divergir.
