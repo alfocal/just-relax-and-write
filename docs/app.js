@@ -3,6 +3,7 @@
 
   var REPO_URL = "https://github.com/alfocal/just-relax-and-write";
   var SITE_URL = "https://alfocal.github.io/just-relax-and-write/";
+  var PIXEL_ART_URL = "https://alfocal.github.io/just-relax-and-have-fun/";
   var COPIED_MS = 2000;
   var SITE_TITLE = "Just Relax and Write";
   var WORD_TARGET = 250;
@@ -683,6 +684,11 @@
       '<a href="' + escapeHtml(state.repoUrl + "/releases") +
       '" target="_blank" rel="noopener">GitHub Releases</a></p>' +
       "</div>" +
+      '<h2 class="c-sheet-h">También</h2>' +
+      '<ul class="c-sheet-list">' +
+      '<li><a href="' + PIXEL_ART_URL + '" target="_blank" rel="noopener">' +
+      '<span>Just Relax and Have Fun</span><span class="muted">Retos de pixel art</span></a></li>' +
+      "</ul>" +
       "</div>" +
       "</div>"
     );
