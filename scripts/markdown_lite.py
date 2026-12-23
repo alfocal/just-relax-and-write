@@ -7,7 +7,7 @@ imágenes: de `![alt](url)` solo queda el texto alternativo.
 Cuerpo: párrafos separados por línea en blanco, saltos simples como `<br>`,
 *cursiva*, **negrita**, ~~tachado~~, citas (`>`), separadores de escena
 (`---`, `* * *`) y listas simples (`-`, `*`). Nota del autor: formato en línea,
-saltos de línea y enlaces http(s).
+saltos de línea y enlaces http(s). En ambos, `---` junto a texto es una raya (—).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ _STRIKE = re.compile(r"~~(?=\S)(.+?)(?<=\S)~~")
 _STRONG = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
 _EM_STAR = re.compile(r"\*(?=\S)(.+?)(?<=\S)\*")
 _EM_UNDERSCORE = re.compile(r"(?<!\w)_(?=\S)(.+?)(?<=\S)_(?!\w)")
+_EM_DASH = re.compile(r"(?<!-)---(?!-)")
 _SCENE = re.compile(r"^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$")
 _LIST_ITEM = re.compile(r"^\s*[-*+]\s+")
 _QUOTE = re.compile(r"^\s*>\s?")
@@ -33,6 +34,7 @@ def _escape(text: str) -> str:
 
 
 def _emphasis(text: str) -> str:
+    text = _EM_DASH.sub("—", text)
     text = _STRIKE.sub(r"<del>\1</del>", text)
     text = _STRONG.sub(r"<strong>\1</strong>", text)
     text = _EM_STAR.sub(r"<em>\1</em>", text)
@@ -59,7 +61,7 @@ def _inline(text: str, *, links: bool = False) -> str:
 
 
 def _strip_inline(text: str) -> str:
-    text = _IMAGE.sub(r"\1", text)
+    text = _EM_DASH.sub("—", _IMAGE.sub(r"\1", text))
     for pattern in (_STRIKE, _STRONG, _EM_STAR, _EM_UNDERSCORE):
         text = pattern.sub(r"\1", text)
     return text
