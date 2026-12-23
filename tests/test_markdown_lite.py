@@ -52,6 +52,22 @@ class RenderBodyTest(unittest.TestCase):
             '<p class="escena">* * *</p><p>Después.</p>',
         )
 
+    def test_triple_hyphens_next_to_text_become_em_dashes(self) -> None:
+        source = "---Hola ---dijo---.\n\n---\n\n---**Adiós**."
+        self.assertEqual(
+            render_body(source),
+            '<p>—Hola —dijo—.</p><p class="escena">* * *</p>'
+            "<p>—<strong>Adiós</strong>.</p>",
+        )
+        self.assertEqual(plain_text(source), "—Hola —dijo—.\n\n—Adiós.")
+
+    def test_triple_hyphens_in_note_links_keep_the_url(self) -> None:
+        self.assertEqual(
+            render_note("---Ver [a---b](https://example.com/a---b)"),
+            '—Ver <a href="https://example.com/a---b" rel="noopener nofollow" '
+            'target="_blank">a—b</a>',
+        )
+
     def test_quotes_and_simple_lists(self) -> None:
         html = render_body("> Dijo que sí\n> y se fue.\n\n- pan\n* *sal*")
         self.assertEqual(

@@ -99,6 +99,7 @@ Para que la lectura en el **Cuadernillo** sea limpia y segura, el cuerpo del **M
 - *Cursiva* (`*texto*` o `_texto_`), **negrita** (`**texto**`) y ~~tachado~~ (`~~texto~~`).
 - Citas empezando la línea con `>`.
 - Separadores de escena con `---` o `* * *` en una línea aparte.
+- Rayas de diálogo: escribe `—` directamente o tres guiones pegados al texto (`---Hola`), que se convierten en `—`.
 - Listas simples con `-` o `*`.
 
 No se interpreta HTML crudo (se muestra como texto literal) ni se renderizan imágenes.
