@@ -96,11 +96,13 @@ Para que la lectura en el **Cuadernillo** sea limpia y segura, el cuerpo del **M
 
 - Párrafos separados por una línea en blanco.
 - Saltos de línea simples dentro de un párrafo (se conservan tal cual, útil para diálogos cortos o versos).
-- *Cursiva* (`*texto*` o `_texto_`), **negrita** (`**texto**`) y ~~tachado~~ (`~~texto~~`).
+- *Cursiva* (`*texto*` o `_texto_`), **negrita** (`**texto**` o `__texto__`) y ~~tachado~~ (`~~texto~~`).
 - Citas empezando la línea con `>`.
 - Separadores de escena con `---` o `* * *` en una línea aparte.
 - Rayas de diálogo: escribe `—` directamente o tres guiones pegados al texto (`---Hola`), que se convierten en `—`.
 - Listas simples con `-` o `*`.
+- Una barra delante de un signo para mostrarlo tal cual (`\*` muestra `*`).
+- Entidades HTML como `&mdash;` o `&nbsp;`, que se convierten en su carácter.
 
 No se interpreta HTML crudo (se muestra como texto literal) ni se renderizan imágenes.
 

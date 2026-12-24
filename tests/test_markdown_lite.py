@@ -76,6 +76,66 @@ class RenderBodyTest(unittest.TestCase):
             "<ul><li>pan</li><li><em>sal</em></li></ul>",
         )
 
+    def test_emphasis_spans_single_line_breaks_only(self) -> None:
+        source = "*uno\ndos* y **tres\ncuatro**"
+        self.assertEqual(
+            render_body(source),
+            "<p><em>uno<br>dos</em> y <strong>tres<br>cuatro</strong></p>",
+        )
+        self.assertEqual(plain_text(source), "uno\ndos y tres\ncuatro")
+        self.assertEqual(render_body("*uno\n\ndos*"), "<p>*uno</p><p>dos*</p>")
+        self.assertEqual(render_note("*uno\n\ndos*"), "*uno<br><br>dos*")
+
+    def test_combined_strong_and_emphasis_are_well_nested(self) -> None:
+        cases = {
+            "***a***": "<strong><em>a</em></strong>",
+            "**a *b***": "<strong>a <em>b</em></strong>",
+            "*a **b***": "<em>a <strong>b</strong></em>",
+            "***a** b*": "<em><strong>a</strong> b</em>",
+            "***a* b**": "<strong><em>a</em> b</strong>",
+            "**2 * 3**": "<strong>2 * 3</strong>",
+            "b********a****": "b****<em><strong>*a*</strong></em>",
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                self.assertEqual(render_body(source), f"<p>{expected}</p>")
+
+    def test_unclosed_emphasis_before_many_strongs_stays_fast(self) -> None:
+        # An ambiguous pattern would backtrack exponentially and hang here.
+        self.assertEqual(
+            render_body("*a" + " **b**" * 200),
+            "<p>*a" + " <strong>b</strong>" * 200 + "</p>",
+        )
+
+    def test_double_underscores_are_strong(self) -> None:
+        self.assertEqual(render_body("__No__ vino."), "<p><strong>No</strong> vino.</p>")
+        self.assertEqual(plain_text("__No__ vino."), "No vino.")
+        for literal in ("mi__archivo__largo", "Querido ____ y ____"):
+            self.assertEqual(render_body(literal), f"<p>{literal}</p>")
+
+    def test_lists_and_quotes_next_to_a_sentence(self) -> None:
+        self.assertEqual(
+            render_body("Compró:\n- pan\n- sal\nY leyó:\n> Fin."),
+            "<p>Compró:</p><ul><li>pan</li><li>sal</li></ul>"
+            "<p>Y leyó:</p><blockquote>Fin.</blockquote>",
+        )
+
+    def test_backslash_keeps_signs_literal(self) -> None:
+        source = r"\*no\* \_ni\_ \---Hola \<b> \&mdash; C:\dir"
+        self.assertEqual(
+            render_body(source),
+            "<p>*no* _ni_ ---Hola &lt;b&gt; &amp;mdash; C:\\dir</p>",
+        )
+        self.assertEqual(plain_text(source), r"*no* _ni_ ---Hola <b> &mdash; C:\dir")
+
+    def test_html_entities_become_safe_characters(self) -> None:
+        source = "&mdash;Hola&nbsp;&#8212; &lt;script&gt; &inventada;"
+        self.assertEqual(
+            render_body(source),
+            "<p>—Hola\u00a0— &lt;script&gt; &amp;inventada;</p>",
+        )
+        self.assertEqual(plain_text(source), "—Hola\u00a0— <script> &inventada;")
+
     def test_links_in_body_are_left_as_text(self) -> None:
         html = render_body("[pulsa](https://example.com)")
         self.assertNotIn("<a", html)
